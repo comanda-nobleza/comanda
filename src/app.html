@@ -2209,7 +2209,7 @@ function agBadgeSet(){const b=$('#agBadge');if(!b)return;const n=modo==='caja'?(
 function puertaHoy(){const h=hoy();if(!tickets.length)return [];
   const cs=(modo==='caja'&&typeof TH!=='undefined'&&TH.citasHoy)?TH.citasHoy:(agDia===h?citas:[]);
   const keys=new Set(cs.filter(activa).map(c=>c.clienteKey||ckey(c.cliente))),tids=new Set(cs.map(c=>c.ticketId).filter(Boolean));
-  return tickets.filter(t=>t.fecha===h&&(t.estado==='abierta'||t.estado==='cobrada')&&!t.citaId&&!tids.has(t.id)&&!keys.has(t.clienteKey||ckey(t.cliente))).map(t=>{
+  return tickets.filter(t=>t.fecha===h&&(t.estado==='abierta'||t.estado==='cobrada')&&!(t.citaId&&cs.some(c=>c.id===t.citaId))&&!tids.has(t.id)&&!keys.has(t.clienteKey||ckey(t.cliente))).map(t=>{
     const ls=lineasDe(t.id).filter(l=>!l.venta),d=new Date(t.creado||Date.now()),ini=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
     return {id:'pt_'+t.id,puerta:true,ticketId:t.id,tk:t,fecha:h,inicio:ini,duracion:60,cliente:t.cliente,estilista:t.atiende||((ls.find(l=>!esLavado(l))||ls[0]||{}).estilista)||'',servicio:[...new Set(ls.map(l=>l.servicio))].join(' + '),estado:'confirmada'}}).sort((a,b)=>aMin(a.inicio)-aMin(b.inicio))}
 function renderTareas(){const bxs=document.querySelectorAll('.tareas-hoy');if(!bxs.length)return;if(modo!=='caja'){bxs.forEach(b=>b.innerHTML='');return}
