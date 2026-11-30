@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="4dfbdbeecd56"</script>
-<script src="web.js?v=4dfbdbeecd56"></script>
+<script>window.BUILD="f966fb6e740d"</script>
+<script src="web.js?v=f966fb6e740d"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -601,6 +601,7 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
     <h2>Tareas pendientes</h2>
     <div id="pinAviso"></div>
     <div id="convRes"></div>
+    <div id="gcResumen"></div>
     <div id="saldosRes"></div>
     <div id="resNada" class="res-ok" hidden>✓ No hay tareas pendientes. Todo está al día.</div>
     <div id="adelPendBox"></div>
@@ -959,6 +960,12 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
         <div id="cqInfo"></div>
       </div>
     </fieldset>
+    <fieldset data-p="3" id="gcBox">
+      <legend>Gift card</legend>
+      <div class="row" style="gap:8px;flex-wrap:nowrap"><input id="gcCod" autocomplete="off" placeholder="Código, ej.: NB-7K4Q" style="flex:1;min-width:0;text-transform:uppercase"><button type="button" class="btn small" id="gcUsar">Usar</button></div>
+      <div id="gcInfo"></div>
+      <small class="muted">Solo para servicios. No se combina con convenios ni descuentos. Ya trae el ITBMS pagado.</small>
+    </fieldset>
     <fieldset data-p="3" id="pagoBox">
       <legend>3 · Lo que pagó la clienta</legend>
       <div class="notice warn tel-movil-ef" hidden style="margin:0">Desde el teléfono se cobra <b>solo con tarjeta o Yappy</b>. El efectivo lo recibe quien tiene la caja, en la computadora.</div>
@@ -1076,6 +1083,23 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
     <small id="fiErr" class="neg" hidden></small>
     <div class="actions"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="fiEnviar">Enviar ficha</button></div>
   </form>
+</div>
+<div class="sheet-bg" id="gcSheet" hidden>
+  <form class="sheet" id="gcForm" novalidate style="display:grid;gap:10px">
+    <h3>Vender gift card</h3><small id="gcCli" class="muted"></small>
+    <div><small>Valor</small><div class="pick" id="gcVal"><button type="button" data-gcv="25" aria-pressed="false">$25</button><button type="button" data-gcv="50" aria-pressed="true">$50</button><button type="button" data-gcv="100" aria-pressed="false">$100</button></div></div>
+    <label>Cantidad<input id="gcCant" type="number" min="1" max="100" step="1" value="1" inputmode="numeric"></label>
+    <label>Para (opcional)<input id="gcPara" autocomplete="off" placeholder="Nombre de quien la recibe"></label>
+    <label>Código de embajadora (opcional · 5% de descuento)<input id="gcEmb" autocomplete="off" placeholder="Ej.: MAI10" style="text-transform:uppercase"></label>
+    <div id="gcRes" class="sumbox"></div>
+    <small class="muted">Se cobra con ITBMS. Por cada 5 del mismo valor se regala 1 más. Válidas 12 meses desde el pago, solo en servicios.</small>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="gcOk">Agregar a la cuenta</button></div>
+  </form>
+</div>
+<div class="sheet-bg" id="gcMsgSheet" hidden>
+  <div class="sheet"><h3>Gift cards creadas</h3><small>Se activan cuando caja cobre la cuenta. Envíale los códigos a la clienta:</small>
+    <textarea id="gcMsg" rows="9" style="width:100%"></textarea>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Listo</button><button type="button" class="btn" id="gcCopy">Copiar</button><a class="btn wa" id="gcWa" target="_blank" rel="noopener">Enviar por WhatsApp</a></div></div>
 </div>
 <div class="sheet-bg" id="convSheet" hidden>
   <div class="sheet"><h3>Convenio empresarial</h3><small id="convCli" class="muted"></small><div id="convList" style="display:grid;gap:8px;margin:12px 0"></div>
@@ -1227,7 +1251,7 @@ function setModo(m,nombre,d){
   agModo();
   if(typeof subMisVA==='function')subMisVA();
   if(m==='est'){dia!==hoy()&&setDia(hoy());subMisAdel();subMisPed();subMisExt();subMisAlq();subMisDesc();subVac();revisarPerfil();setTab(esLimp(soy)?'mias':esRecep(soy)?'venta':'clientas')}
-  else if(m==='caja'){subVac();subSolPend();subConv();setTab(duena?'resumen':'caja')}
+  else if(m==='caja'){subVac();subSolPend();subConv();subGc();setTab(duena?'resumen':'caja')}
   else if(m==='com'){agDia=hoy();subAgenda();subSolMias();subConv();setTab('com')}
   else setTab('inicio');
   if(m&&!PRAC&&TOUR_AUTO)setTimeout(()=>tourStart(false),900);else if(!m&&typeof tourEnd==='function'&&tourS)tourEnd();
@@ -1282,6 +1306,40 @@ $('#bnav').addEventListener('click',e=>{const b=e.target.closest('button[data-ta
 $('#salir').onclick=()=>setModo('');
 let yo=store.get('yo')||'',verAlq=false;
 
+
+/* ---------- gift cards ---------- */
+let cobGC=null,gcV=50,GCS=[],unsubGc=null;
+function subGc(){if(unsubGc){unsubGc();unsubGc=null}GCS=[];if(!db||modo!=='caja'||!duena)return;unsubGc=db.collection('giftcards').onSnapshot(s=>{GCS=s.docs.map(d=>({id:d.id,...d.data()}));try{renderDyn()}catch(e){}},()=>{})}
+let gcVer=false;
+function renderGcRes(){const box=$('#gcResumen');if(!box)return;if(!duena||!GCS.length){box.innerHTML='';return}const h=hoy(),d30=new Date();d30.setDate(d30.getDate()+30);const l30=d30.toISOString().slice(0,10);
+  const act=GCS.filter(g=>g.activa&&(g.vence||'')>=h&&+g.saldo>0.004),pend=r2(act.reduce((a,g)=>a+(+g.saldo||0),0)),pronto=act.filter(g=>g.vence<=l30),L=[...GCS].sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));
+  const est=g=>!g.activa?'<span class="chip warn">sin pagar</span>':(g.vence||'')<h?'<span class="chip neg">vencida</span>':+g.saldo<0.005?'<span class="chip">usada</span>':'<span class="chip ok">activa</span>';
+  box.innerHTML=`<div class="adel"><h3>🎁 Gift cards</h3><div class="rent-r"><span>Saldo sin usar (${act.length} tarjeta${act.length===1?'':'s'})</span><b>${money(pend)}</b></div>${pronto.length?`<div class="rent-r"><span class="warn">Vencen en 30 días</span><b>${pronto.length} · ${money(r2(pronto.reduce((a,g)=>a+(+g.saldo||0),0)))}</b></div>`:''}
+   <details ${gcVer?'open':''} id="gcDet" style="margin-top:8px"><summary>Ver todas (${GCS.length})</summary>${L.map(g=>`<div class="adel-row"><div><b>${esc(g.codigo)}</b> ${est(g)}${g.regalo?' <span class="chip">🎁 regalo</span>':''}<br><small>${money(g.valor)} · compró ${esc(g.comprador||'')}${g.para?' · para '+esc(g.para):''}${g.embajadora?' · código '+esc(g.embajadora):''}${g.vence?' · vence '+fechaCorta(g.vence):''}${(g.usos||[]).length?' · '+g.usos.filter(u=>+u.monto>0).length+' uso(s)':''}</small></div><b>${money(g.saldo)}</b></div>`).join('')}</details></div>`;
+  const dd=$('#gcDet');if(dd)dd.ontoggle=()=>{gcVer=dd.open}}
+function gcInfoRender(){const b=$('#gcInfo');if(!b)return;if(!cobGC){b.innerHTML='';return}b.innerHTML=`<div class="notice ok" style="margin:6px 0 0">🎁 <b>${esc(cobGC.codigo)}</b> · saldo ${money(cobGC.saldo)} · vence ${fechaCorta(cobGC.vence)}${cobGC.para?' · para '+esc(cobGC.para):''} <button type="button" class="btn small ghost" id="gcQuitar">Quitar</button></div>`}
+document.addEventListener('click',async e=>{if(e.target.id==='gcQuitar'){cobGC=null;gcInfoRender();refreshCobro();const tt=cobroTotales();if(tt){METODOS.forEach(m=>$(pId(m)).value='');$('#pTarjeta').value=tt.total.toFixed(2);refreshCuadra()}return}
+  if(e.target.id!=='gcUsar')return;const cod=$('#gcCod').value.trim().toUpperCase().replace(/\s+/g,'');if(!cod)return toast('Escribe el código de la gift card.');const t=tickets.find(x=>x.id===cobroTicket);
+  if(t&&(t.convenio||descPct()>0))return toast('La gift card no se combina con convenios ni descuentos.');
+  try{const q=await db.collection('giftcards').where('codigo','==',cod).get();if(!q.docs.length)return toast('No existe una gift card con ese código.');const d=q.docs[0],x=d.data();
+    if(!x.activa)return toast('Esa gift card todavía no está pagada.');if((x.vence||'')<hoy())return toast('Esa gift card venció el '+fechaCorta(x.vence)+'.');if(!(+x.saldo>0.004))return toast('Esa gift card ya no tiene saldo.');
+    cobGC={id:d.id,codigo:x.codigo,saldo:r2(+x.saldo),vence:x.vence,para:x.para||''};gcInfoRender();refreshCobro();const tt=cobroTotales();METODOS.forEach(m=>$(pId(m)).value='');if(tt&&tt.total>0)$('#pTarjeta').value=tt.total.toFixed(2);refreshCuadra();
+    toast(`Gift card aplicada: cubre ${money(tt.gcMonto)}.`)}catch(err){toast('No se pudo leer la gift card ('+(err.code||'error')+').')}});
+function gcCalc(){const n=Math.max(1,Math.min(100,parseInt($('#gcCant').value)||1)),emb=$('#gcEmb').value.trim().toUpperCase(),reg=Math.floor(n/5),pct=emb&&n<5?5:0,sub=r2(gcV*n*(1-pct/100)),imp=r2(sub*(+cfg.itbms||0)/100);return {n,reg,emb,pct,sub,imp,total:r2(sub+imp)}}
+function gcResRender(){const c=gcCalc();$('#gcRes').innerHTML=`<div class="l"><span>${c.n} × ${money(gcV)}${c.reg?` <b>+ ${c.reg} de regalo</b>`:''}</span><span>${money(gcV*c.n)}</span></div>${c.pct?`<div class="l"><span>Embajadora ${esc(c.emb)} · 5%</span><span>−${money(r2(gcV*c.n-c.sub))}</span></div>`:''}<div class="l"><span>ITBMS ${cfg.itbms}%</span><span>${money(c.imp)}</span></div><div class="l t"><span>Paga</span><span>${money(c.total)}</span></div>${c.emb&&c.n>=5?'<small class="muted">El 5% de embajadora es para personas; en compras de 5 o más aplica el regalo.</small>':''}`}
+function gcVenderAbrir(tid){const t=tickets.find(x=>x.id===tid);if(!t)return;gcV=50;$$('#gcVal [data-gcv]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.gcv===gcV));$('#gcCant').value=1;$('#gcPara').value='';$('#gcEmb').value='';$('#gcCli').textContent='Compra: '+t.cliente;$('#gcForm').dataset.tk=tid;gcResRender();$('#gcSheet').hidden=false}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gcv]');if(!b)return;gcV=+b.dataset.gcv;$$('#gcVal [data-gcv]').forEach(x=>x.setAttribute('aria-pressed',x===b));gcResRender()});
+document.addEventListener('input',e=>{if(e.target.id==='gcCant'||e.target.id==='gcEmb')gcResRender()});
+const GC_AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+async function gcCodigo(){for(let k=0;k<12;k++){let c='NB-';for(let i=0;i<4;i++)c+=GC_AB[Math.floor(Math.random()*GC_AB.length)];const q=await db.collection('giftcards').where('codigo','==',c).get();if(!q.docs.length)return c}throw new Error('codigo')}
+$('#gcForm').addEventListener('submit',async e=>{e.preventDefault();const t=tickets.find(x=>x.id===$('#gcForm').dataset.tk);if(!t||!db)return;const c=gcCalc(),b=$('#gcOk');b.disabled=true;
+  try{const quien=enCaja()||(duena?porGer():'Caja'),lref=await db.collection('lineas').add({gcVenta:true,sinCom:true,fecha:t.fecha||hoy(),ticketId:t.id,cliente:t.cliente,clienteKey:ckey(t.cliente),estilista:'',vendioCaja:quien,servicio:`Gift card ${money(gcV)} × ${c.n}${c.reg?` (+${c.reg} de regalo)`:''}${c.pct?` · embajadora ${c.emb}`:''}`,area:'Gift cards',precio:c.sub,insumos:[],insumosTotal:0,creado:new Date().toISOString()});
+    const cods=[];for(let i=0;i<c.n+c.reg;i++){const cod=await gcCodigo(),reg=i>=c.n;await db.collection('giftcards').add({codigo:cod,valor:gcV,saldo:r2(gcV*(1+(+cfg.itbms||0)/100)),regalo:reg,comprador:t.cliente,compradorKey:ckey(t.cliente),para:$('#gcPara').value.trim(),embajadora:c.emb||'',ticketId:t.id,lineaId:lref.id,activa:false,fecha:t.fecha||hoy(),vendio:quien,usos:[],creado:new Date().toISOString()});cods.push(cod+(reg?' (regalo)':''))}
+    $('#gcSheet').hidden=true;const v=new Date();v.setFullYear(v.getFullYear()+1);
+    const msg=`¡Hola! 🎁 Gracias por tu compra en Nobleza Beauty Room.\n\n${c.n+c.reg>1?'Tus gift cards':'Tu gift card'} de ${money(gcV)}:\n${cods.map(x=>'• '+x).join('\n')}\n\nVálida${c.n+c.reg>1?'s':''} en todos nuestros servicios hasta el ${fechaCorta(v.toISOString().slice(0,10))}. Reserva tu cita y presenta el código al pagar. Se puede usar en uno o varios servicios hasta agotar su valor 💛`;
+    $('#gcMsg').value=msg;$('#gcWa').href='https://wa.me/?text='+encodeURIComponent(msg);$('#gcMsgSheet').hidden=false;toast(`${c.n+c.reg} gift card${c.n+c.reg>1?'s':''} agregada${c.n+c.reg>1?'s':''} a la cuenta. Cóbrala para activarla${c.n+c.reg>1?'s':''}.`)}
+  catch(x){toast('No se pudo crear ('+(x.code||x.message||'error')+').')}finally{b.disabled=false}});
+document.addEventListener('click',e=>{if(e.target.id==='gcCopy'){try{navigator.clipboard.writeText($('#gcMsg').value);toast('Copiado')}catch(x){$('#gcMsg').select()}}});
 /* ---------- convenios empresariales (ejecutiva comercial) ---------- */
 let CONV=[],USOS=[],unsubConv=[];
 function subConv(){unsubConv.forEach(u=>u());unsubConv=[];CONV=[];USOS=[];if(!db)return;const m=s=>s.docs.map(d=>({id:d.id,...d.data()}));
@@ -1489,7 +1547,7 @@ function ticketCard(t,mode){
   const espPend=ls.some(l=>l.especial&&l.especial.estado==='pendiente');
   const btns=mode==='est'
     ?`${del}<button class="btn primary" data-act="add-svc" data-id="${t.id}">+ Mi servicio</button>`
-    :`${del}<button class="btn small" data-act="add-svc" data-id="${t.id}">+ Servicio</button>${cfg.servicios.some(x=>+x.sesiones>0)?`<button class="btn small" data-act="vender-paq" data-id="${t.id}">🎟️ Paquete</button>`:''}${CONV.some(c=>c.estado==='activo')||t.convenio?`<button class="btn small" data-act="conv" data-id="${t.id}">🏢 Convenio</button>`:''}<button class="btn primary small" data-act="cobrar" data-id="${t.id}" ${ls.length&&!espPend?'':'disabled'} ${espPend?'title="Primero autoriza o rechaza el precio especial"':''}>Cerrar cuenta</button>`;
+    :`${del}<button class="btn small" data-act="add-svc" data-id="${t.id}">+ Servicio</button>${cfg.servicios.some(x=>+x.sesiones>0)?`<button class="btn small" data-act="vender-paq" data-id="${t.id}">🎟️ Paquete</button>`:''}${CONV.some(c=>c.estado==='activo')||t.convenio?`<button class="btn small" data-act="conv" data-id="${t.id}">🏢 Convenio</button>`:''}<button class="btn small" data-act="gc-vender" data-id="${t.id}">🎁 Gift card</button><button class="btn primary small" data-act="cobrar" data-id="${t.id}" ${ls.length&&!espPend?'':'disabled'} ${espPend?'title="Primero autoriza o rechaza el precio especial"':''}>Cerrar cuenta</button>`;
   const tot=mode==='est'?`<small>${ls.length} servicio${ls.length===1?'':'s'}</small>`:`<span class="tot">${money(sub)}<small style="font-weight:400"> + ITBMS</small></span>`;
   const puedeAt=mode==='caja'||(mode==='est'&&abreCuentas(soy));
   const atHtml=`<div class="at-row">${puedeAt?`<label class="at-l">👤 Atiende <select class="at-sel" data-atiende="${t.id}" aria-label="Quién la atiende">${atOpts(t.atiende||'','').replace('¿Quién la atiende? (opcional)','— sin elegir —')}${t.atiende&&!atienden().some(e=>e.nombre===t.atiende)?`<option selected>${esc(t.atiende)}</option>`:''}</select></label>`:t.atiende?`<span>👤 Atiende: <b>${esc(t.atiende)}</b></span>`:''}${t.atiende&&t.creadoPor&&t.creadoPor!==t.atiende?`<small class="muted">abrió ${esc(t.creadoPor)}</small>`:''}</div>`;
@@ -2558,7 +2616,7 @@ function renderDifRev(){const bx=$('#difRevBox');if(!bx)return;if(!duena||!(difR
   bx.innerHTML=(cierreSols.length?`<div class="adel-pend"><h3>Piden abrir un cierre (${cierreSols.length})</h3>${cierreSols.map(x=>`<div class="adel-row"><div><b>${fechaCorta(x.fecha)}</b><br><small>${esc(x.reabrirSol.por)}: «${esc(x.reabrirSol.motivo)}»</small></div><button type="button" class="btn small" data-cierre-ir="${esc(x.fecha)}">Ver el cierre</button></div>`).join('')}</div>`:'')+(difRev.length?`<div class="adel" style="gap:8px"><h3>Diferencias explicadas por caja (${difRev.length})</h3>${difRev.map(x=>`<div style="display:grid;gap:4px;border-top:1px solid var(--line);padding-top:8px"><div class="row between"><b>${fechaCorta(x.fecha)}</b><button type="button" class="btn small" data-difrev="${esc(x.id)}">Revisado</button></div>${Object.values(x.difExp).map(d=>`<small>${esc(d.lbl||'')} · <b>${money(Math.abs(+d.monto||0))}</b> · ${esc(d.motivo||'')}: ${esc(d.detalle||'')} <span class="muted">(${esc(d.por||'')})</span></small>`).join('')}</div>`).join('')}</div>`:'')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cierre-ir]');if(!b)return;try{$('#gSwitch [data-g="op"]').click()}catch(err){}setTimeout(()=>{setDia(b.dataset.cierreIr);setTab('cierre')},50)});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-difrev]');if(!b)return;try{await db.doc('cierres/'+b.dataset.difrev).update({difRev:{por:porGer(),fecha:new Date().toISOString()}})}catch(err){toast('No se pudo guardar.')}});
-function renderResumen(){try{renderConvRes()}catch(e){}subDifRev();renderDifRev();subRevisar();renderRevisar();
+function renderResumen(){try{renderConvRes()}catch(e){}try{renderGcRes()}catch(e){}subDifRev();renderDifRev();subRevisar();renderRevisar();
   if(db&&!resCitasUn)resCitasUn=db.collection('citas').where('fecha','>=',hoy()).where('fecha','<=',manana()).onSnapshot(s=>{resCitas=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='resumen')renderResumen()},()=>{});
   const k=(l,v,sub)=>`<div class="kpi"><span>${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   if(dia===hoy()){
@@ -3411,14 +3469,15 @@ document.addEventListener('click',async e=>{
   const id=b.dataset.id, act=b.dataset.act;
   if(act==='add-svc')openSvc(tickets.find(t=>t.id===id));
   if(act==='conv'){convAbrir(id);return}
+  if(act==='gc-vender'){gcVenderAbrir(id);return}
   if(act==='vender-paq'){const t=tickets.find(x=>x.id===id);if(!t)return;const CCD=[{nombre:'Club Cero Canas · Siempre Impecable (2 sesiones)',precio:177.52,sesiones:2,area:'Club Cero Canas'},{nombre:'Club Cero Canas · Cero Canas VIP (4 sesiones)',precio:345.75,sesiones:4,area:'Club Cero Canas'}];
     PAQV=[...CCD.filter(d=>!cfg.servicios.some(x=>x.nombre===d.nombre)),...cfg.servicios.filter(x=>+x.sesiones>0)];const A=[...new Set(PAQV.map(x=>norm(x.area)||'Otros'))].sort((a,b)=>(b==='Club Cero Canas')-(a==='Club Cero Canas'));
     $('#paqVCli').textContent='Para '+t.cliente;$('#paqVList').innerHTML=A.map(a=>`<b style="margin-top:6px">${esc(a)}</b>`+PAQV.map((x,i)=>({x,i})).filter(o=>(norm(o.x.area)||'Otros')===a).map(({x,i})=>`<button type="button" class="btn paqv-b" data-paqv="${i}" data-tk="${t.id}"><span>${esc(x.nombre.replace(/^Club Cero Canas · /,''))}<br><small class="muted">${+x.sesiones} sesiones</small></span><b>${money(r2((+x.precio||0)*(1+(+cfg.itbms||0)/100)))}<br><small class="muted">con ITBMS</small></b></button>`).join('')).join('');$('#paqVSheet').hidden=false}
   else if(act==='cobrar')openCobro(id);
-  else if(act==='del-line'){if(!armed(b))return;try{const l0=lineas.find(x=>x.id===id);if(l0&&modo==='caja'&&!duena&&l0.estilista===cajero)revisarLog('quito-propio',l0.cliente,`Quitó su propio ${l0.servicio} (${money(l0.precio)}) de la cuenta`);if(l0&&l0.paqueteSes){const ps=await db.collection('paquetes').where('lineaId','==',id).get();if(ps.docs.some(d=>+(d.data().usadas||0)>0)){toast('Ese paquete ya tiene sesiones usadas; no se puede quitar.');return}for(const d of ps.docs)await db.doc('paquetes/'+d.id).delete()}
+  else if(act==='del-line'){if(!armed(b))return;try{const l0=lineas.find(x=>x.id===id);if(l0&&modo==='caja'&&!duena&&l0.estilista===cajero)revisarLog('quito-propio',l0.cliente,`Quitó su propio ${l0.servicio} (${money(l0.precio)}) de la cuenta`);if(l0&&l0.paqueteSes){const ps=await db.collection('paquetes').where('lineaId','==',id).get();if(ps.docs.some(d=>+(d.data().usadas||0)>0)){toast('Ese paquete ya tiene sesiones usadas; no se puede quitar.');return}for(const d of ps.docs)await db.doc('paquetes/'+d.id).delete()}if(l0&&l0.gcVenta){const gs=await db.collection('giftcards').where('lineaId','==',id).get();if(gs.docs.some(d=>d.data().activa&&(d.data().usos||[]).length)){toast('Esas gift cards ya se usaron; no se pueden quitar.');return}for(const d of gs.docs)await db.doc('giftcards/'+d.id).delete()}
     await db.doc('lineas/'+id).delete();if(l0&&l0.paqueteId)await paqRecontar(l0.paqueteId);if(l0&&l0.invId)try{await invMover(l0.invId,{dc:1,tipo:'Venta anulada',nota:l0.cliente||''})}catch(err){}}catch(err){toast('No se pudo quitar.')}}
   else if(act==='del-ticket'){if(!armed(b))return;try{await db.doc('tickets/'+id).delete()}catch(err){toast('No se pudo eliminar.')}}
-  else if(act==='reabrir'){{const t0=tickets.find(x=>x.id===id);if(t0&&diaCerrado(t0.fecha)){toast('El cierre de este día ya se guardó: no se puede reabrir la cuenta. Pide a gerencia que abra el cierre.');return}}if(!armed(b))return;try{await db.doc('tickets/'+id).update({estado:'abierta',abono:null,cargoQ:null});await reabrirPts(id);try{await saldosReabrir(id)}catch(er){}try{await ampDevolver(id)}catch(er){}try{const dq=await db.collection('descuentos').where('ticketId','==',id).get();for(const d of dq.docs)await d.ref.delete()}catch(er){}toast('Comanda reabierta. Los puntos de esa cuenta se quitaron; se vuelven a sumar al cerrarla.')}catch(err){toast('No se pudo reabrir.')}}
+  else if(act==='reabrir'){{const t0=tickets.find(x=>x.id===id);if(t0&&diaCerrado(t0.fecha)){toast('El cierre de este día ya se guardó: no se puede reabrir la cuenta. Pide a gerencia que abra el cierre.');return}}if(!armed(b))return;try{const t0=tickets.find(x=>x.id===id);await db.doc('tickets/'+id).update({estado:'abierta',abono:null,cargoQ:null,giftcard:null});if(t0&&t0.giftcard&&t0.giftcard.id){try{const r=db.doc('giftcards/'+t0.giftcard.id),g=await r.get(),x=g.data();await r.update({saldo:r2((+x.saldo||0)+(+t0.giftcard.monto||0)),usos:[...(x.usos||[]),{ticketId:id,monto:-(+t0.giftcard.monto||0),fecha:hoy(),nota:'Cuenta reabierta: saldo devuelto'}]})}catch(er){}}await reabrirPts(id);try{await saldosReabrir(id)}catch(er){}try{await ampDevolver(id)}catch(er){}try{const dq=await db.collection('descuentos').where('ticketId','==',id).get();for(const d of dq.docs)await d.ref.delete()}catch(er){}toast('Comanda reabierta. Los puntos de esa cuenta se quitaron; se vuelven a sumar al cerrarla.')}catch(err){toast('No se pudo reabrir.')}}
   else if(act==='del-gasto'){if(diaCerrado()){toast('El cierre de este día ya se guardó.');return}if(!armed(b))return;try{await db.doc('gastos/'+id).delete()}catch(err){toast('No se pudo borrar.')}}
 });
 $$('[data-close]').forEach(b=>b.onclick=()=>{b.closest('.sheet-bg').hidden=true});
@@ -3764,8 +3823,10 @@ async function aplicarDescCli(t,dCli,pct,motivo){if(!(dCli>0))return;const ex=co
     await db.doc('lineas/'+l.id).update({precio:np,descCli:{pct,monto:part,precioNormal:+l.precio||0,motivo,por,...(cambia?{insumosNormal:l.insumos,insTotNormal:+l.insumosTotal||0}:{})},...(cambia?{insumos:ins,insumosTotal:r2(ins.reduce((a,x)=>a+(+x.costo||0),0))}:{})})}}
 function cobroTotales(){
   const t=tickets.find(x=>x.id===cobroTicket);if(!t)return null;
-  const bruto=subtotalDe(t.id),dPts=canjeMonto(t,bruto),dCli=r2(descBase()*descPct()/100),cort=cortMontoDe(r2(bruto-dCli),dPts),sub0=r2(bruto-dPts-dCli-cort),deb=abDebeDe(sub0),carg=cqOn()?r2(sub0-deb):0,sub=r2(sub0-deb-carg), imp=$('#cobroItbms').checked?r2(sub*(+cfg.itbms||0)/100):0;
-  return {t,sub,imp,total:r2(sub+imp),bruto,dPts,dCli,cort,deb,carg,sub0};
+  const bruto=subtotalDe(t.id),dPts=canjeMonto(t,bruto),dCli=r2(descBase()*descPct()/100),cort=cortMontoDe(r2(bruto-dCli),dPts),sub0=r2(bruto-dPts-dCli-cort),deb=abDebeDe(sub0),carg=cqOn()?r2(sub0-deb):0;
+  const rate=$('#cobroItbms').checked?1+(+cfg.itbms||0)/100:1,svc=r2(lineasDe(t.id).filter(l=>!l.venta&&!l.gcVenta).reduce((a,l)=>a+(+l.precio||0),0)),gcPre=cobGC?r2(Math.max(0,Math.min(r2(sub0-deb-carg),r2(svc-dPts-dCli-cort),r2(cobGC.saldo/rate)))):0,gcMonto=cobGC?r2(Math.min(cobGC.saldo,r2(gcPre*rate))):0;
+  const sub=r2(sub0-deb-carg-gcPre), imp=$('#cobroItbms').checked?r2(sub*(+cfg.itbms||0)/100):0;
+  return {t,sub,imp,total:r2(sub+imp),bruto,dPts,dCli,cort,deb,carg,sub0,gcPre,gcMonto};
 }
 let cdOpen=null;
 function cobroLineaHtml(l){
@@ -3798,7 +3859,7 @@ function openCobro(id){if(modo==='caja'&&!duena&&!PRAC&&!esMovil&&cajaEstricta()
   cdOpen=null;
   {const t0=tickets.find(x=>x.id===id);if(t0&&diaCerrado(t0.fecha)){toast('El cierre de este día ya se guardó: no se puede cobrar. Pide a gerencia que abra el cierre.');return}}
   if(lineas.some(l=>l.ticketId===id&&l.especial&&l.especial.estado==='pendiente')){toast('Primero autoriza o rechaza el precio especial.');return}
-  cobroTicket=id;const t=tickets.find(x=>x.id===id);if(!t)return;cortReset();abReset();cqReset();descReset();setTimeout(()=>{const L=lineasDe(id);if(L.length&&L.every(l=>l.saldoId)&&$('#cobroItbms').checked){$('#cobroItbms').checked=false;refreshCobro();const tt=cobroTotales();if(tt){$('#pTarjeta').value=tt.total.toFixed(2);refreshCuadra()}}},0);tarjUser=false;cobroPaso(1);{const w=$('#cobroSheet .tel-movil-ef');if(w)w.hidden=!esMovil}
+  cobroTicket=id;const t=tickets.find(x=>x.id===id);if(!t)return;cobGC=null;$('#gcCod').value='';gcInfoRender();cortReset();abReset();cqReset();descReset();setTimeout(()=>{const L=lineasDe(id);if(L.length&&L.every(l=>l.saldoId)&&$('#cobroItbms').checked){$('#cobroItbms').checked=false;refreshCobro();const tt=cobroTotales();if(tt){$('#pTarjeta').value=tt.total.toFixed(2);refreshCuadra()}}},0);tarjUser=false;cobroPaso(1);{const w=$('#cobroSheet .tel-movil-ef');if(w)w.hidden=!esMovil}
   if(t.descSol&&t.descSol.estado!=='rechazada'&&+t.descSol.pct>0){const v=+t.descSol.pct;cobDesc=DESC_OP.includes(v)?{p:v,otro:false}:{p:0,otro:true};if(cobDesc.otro)$('#descOtro').value=v;$('#descMot').value=t.descSol.motivo||'';descSel=new Set((t.descSol.lineas||[]).filter(id=>lineasDe(t.id).some(l=>l.id===id)));renderDesc()}cobTerm={m:termLeer(),sg:''};$('#pscForm').hidden=true;$('#pscAdd').hidden=false;
   $('#cobroCliente').textContent=t.cliente;$('#cobroItbmsPct').textContent=cfg.itbms;
   $('#cobroItbms').checked=t.itbmsAplicado!==false;
@@ -3813,7 +3874,7 @@ function refreshCobro(){if(cobrando&&cobrando===cobroTicket)return;
   const tot=cobroTotales();if(!tot){$('#cobroSheet').hidden=true;return}
   $('#cobroLineas').innerHTML=lineasDe(tot.t.id).map(cobroLineaHtml).join('');
   renderPtsCobro();
-  $('#cobroTot').innerHTML=`${tot.dPts||tot.dCli?`<div class="l"><span>Servicios</span><span>${money(tot.bruto)}</span></div>`:''}${tot.dPts?`<div class="l"><span>Canje de puntos</span><span>−${money(tot.dPts)}</span></div>`:''}${tot.dCli?`<div class="l"><span>Descuento ${descPct()}%</span><span>−${money(tot.dCli)}</span></div>`:''}${tot.carg?`<div class="l"><span>Cargo a quincena${$('#cqEst').value?' de '+esc($('#cqEst').value):''}</span><span>−${money(tot.carg)}</span></div>`:''}${tot.deb?`<div class="l"><span>Total de la cuenta</span><span>${money(tot.sub0)}</span></div><div class="l"><span>Queda debiendo (abono)</span><span>−${money(tot.deb)}</span></div>`:''}${tot.cort?`<div class="l"><span>Cortesía de gerencia</span><span>−${money(tot.cort)}</span></div>`:''}<div class="l"><span>Subtotal</span><span>${money(tot.sub)}</span></div><div class="l"><span>ITBMS</span><span>${money(tot.imp)}</span></div><div class="l t"><span>Total a cobrar</span><span>${money(tot.total)}</span></div>`;
+  $('#cobroTot').innerHTML=`${tot.dPts||tot.dCli?`<div class="l"><span>Servicios</span><span>${money(tot.bruto)}</span></div>`:''}${tot.dPts?`<div class="l"><span>Canje de puntos</span><span>−${money(tot.dPts)}</span></div>`:''}${tot.dCli?`<div class="l"><span>Descuento ${descPct()}%</span><span>−${money(tot.dCli)}</span></div>`:''}${tot.gcMonto?`<div class="l"><span>Gift card ${esc(cobGC.codigo)} <small>(cubre ${money(tot.gcMonto)} con ITBMS)</small></span><span>−${money(tot.gcPre)}</span></div>`:''}${tot.carg?`<div class="l"><span>Cargo a quincena${$('#cqEst').value?' de '+esc($('#cqEst').value):''}</span><span>−${money(tot.carg)}</span></div>`:''}${tot.deb?`<div class="l"><span>Total de la cuenta</span><span>${money(tot.sub0)}</span></div><div class="l"><span>Queda debiendo (abono)</span><span>−${money(tot.deb)}</span></div>`:''}${tot.cort?`<div class="l"><span>Cortesía de gerencia</span><span>−${money(tot.cort)}</span></div>`:''}<div class="l"><span>Subtotal</span><span>${money(tot.sub)}</span></div><div class="l"><span>ITBMS</span><span>${money(tot.imp)}</span></div><div class="l t"><span>Total a cobrar</span><span>${money(tot.total)}</span></div>`;
   $('#cobrarBtn').textContent='Cerrar cuenta · '+money(tot.total);refreshCuadra();
 }
 function pagos(){return {tarjeta:r2($('#pTarjeta').value),efectivo:r2($('#pEfectivo').value),yappy:r2($('#pYappy').value)}}
@@ -3870,13 +3931,16 @@ $('#cobroForm').addEventListener('submit',async e=>{
   if(!descAutOk()){toast(`Más de ${DESC_MAX_CAJA}% necesita autorización de gerencia. Toca «Pedir autorización a gerencia».`);$('#descBox').scrollIntoView({block:'center'});return}
   if(cqOn()&&!$('#cqEst').value){toast('Elige a qué profesional se le descuenta de la quincena.');$('#cqEst').focus();return}
   if(abOn()){const v=r2($('#abMonto').value);if(!(v>0)||v>=tot.sub0){toast(`Escribe cuánto abona hoy (menos de ${money(tot.sub0)}).`);$('#abMonto').focus();return}}
+  if(cobGC){if(tot.t.convenio||descPct()>0){toast('La gift card no se combina con convenios ni descuentos. Quita uno de los dos.');return}try{const g=await db.doc('giftcards/'+cobGC.id).get(),x=g.exists?g.data():null;if(!x||!x.activa||(x.vence||'')<hoy()||r2(+x.saldo||0)<tot.gcMonto-0.004){toast('La gift card ya no tiene ese saldo. Vuelve a escribir el código.');cobGC=null;gcInfoRender();refreshCobro();return}}catch(err){}}
   const p=c.net,propinas=c.props;
   let terminales=null;{const tj=r2(+p.tarjeta||0);if(tj>0.004){if(!cobTerm.m){toast('Toca en qué punto pasó la tarjeta: St. Georges o Banesco.');$('#termBox').scrollIntoView({block:'center'});return}
     if(cobTerm.m==='dos'){const sg=r2(cobTerm.sg);if(!(sg>0&&sg<tj)){toast('Escribe cuánto pasó por St. Georges (el resto va a Banesco).');$('#termSg')?.focus();return}terminales={sg,bz:r2(tj-sg)}}else terminales={[cobTerm.m]:tj}}}
   $('#cobrarBtn').disabled=true;cobrando=tot.t.id;
   try{const ya=await db.doc('tickets/'+tot.t.id).get();if(ya.exists&&ya.data().estado==='cobrada'){toast(`Esta cuenta ya la cerró ${ya.data().cobradoPor||'otra persona de caja'}. No se cobró de nuevo.`);$('#cobroSheet').hidden=true;$('#cobrarBtn').disabled=false;cobrando=null;return}}catch(err){}
-  try{await db.doc('tickets/'+tot.t.id).update({estado:'cobrada',subtotal:tot.sub,itbmsAplicado:$('#cobroItbms').checked,impuesto:tot.imp,total:tot.total,pagos:p,terminales,propinas,recibido:c.p,vuelto:c.vuelto,cobrado:new Date().toISOString(),cobradoPor:cajero||encargada(),canjePuntos:cobroPts.canje?{premio:cobroPts.canje.premio.nombre,puntos:+cobroPts.canje.premio.puntos,monto:tot.dPts}:null,...(tot.cort?{cortesia:{monto:tot.cort,motivo:$('#cortMot').value,nota:$('#cortNota').value.trim(),marcadaPor:cajero||encargada(),servicios:lineasDe(tot.t.id).map(l=>l.servicio).join(', '),profesionales:[...new Set(lineasDe(tot.t.id).map(l=>l.estilista))].join(', ')},cortesiaEstado:'pendiente'}:{cortesia:null,cortesiaEstado:null}),...(tot.deb>0?{abono:{paga:tot.sub,debe:tot.deb,total:tot.sub0}}:{abono:null}),...(tot.carg>0?{cargoQ:{estilista:$('#cqEst').value,monto:tot.carg,partes:+$('#cqPartes').value||1}}:{cargoQ:null}),puntosGanados:cobroPts.tel?ptsGana(tot.sub):0,descCli:tot.dCli?{pct:descPct(),monto:tot.dCli,motivo:$('#descMot').value.trim(),por:cajero||encargada()}:null});
+  try{await db.doc('tickets/'+tot.t.id).update({estado:'cobrada',subtotal:tot.sub,itbmsAplicado:$('#cobroItbms').checked,impuesto:tot.imp,total:tot.total,pagos:p,terminales,propinas,recibido:c.p,vuelto:c.vuelto,giftcard:tot.gcMonto?{id:cobGC.id,codigo:cobGC.codigo,monto:tot.gcMonto,base:tot.gcPre}:null,cobrado:new Date().toISOString(),cobradoPor:cajero||encargada(),canjePuntos:cobroPts.canje?{premio:cobroPts.canje.premio.nombre,puntos:+cobroPts.canje.premio.puntos,monto:tot.dPts}:null,...(tot.cort?{cortesia:{monto:tot.cort,motivo:$('#cortMot').value,nota:$('#cortNota').value.trim(),marcadaPor:cajero||encargada(),servicios:lineasDe(tot.t.id).map(l=>l.servicio).join(', '),profesionales:[...new Set(lineasDe(tot.t.id).map(l=>l.estilista))].join(', ')},cortesiaEstado:'pendiente'}:{cortesia:null,cortesiaEstado:null}),...(tot.deb>0?{abono:{paga:tot.sub,debe:tot.deb,total:tot.sub0}}:{abono:null}),...(tot.carg>0?{cargoQ:{estilista:$('#cqEst').value,monto:tot.carg,partes:+$('#cqPartes').value||1}}:{cargoQ:null}),puntosGanados:cobroPts.tel?ptsGana(tot.sub):0,descCli:tot.dCli?{pct:descPct(),monto:tot.dCli,motivo:$('#descMot').value.trim(),por:cajero||encargada()}:null});
     try{await aplicarDescCli(tot.t,tot.dCli,descPct(),$('#descMot').value.trim())}catch(err){}
+    if(tot.gcMonto&&cobGC){try{const r=db.doc('giftcards/'+cobGC.id),g=await r.get(),x=g.data();const nv=r2(Math.max(0,(+x.saldo||0)-tot.gcMonto));await r.update({saldo:nv,usos:[...(x.usos||[]),{ticketId:tot.t.id,cliente:tot.t.cliente,monto:tot.gcMonto,fecha:hoy()}]})}catch(err){toast('Ojo: no se pudo descontar el saldo de la gift card.')}cobGC=null}
+    try{const q=await db.collection('giftcards').where('ticketId','==',tot.t.id).get();const v=new Date();v.setFullYear(v.getFullYear()+1);for(const d of q.docs)if(!d.data().activa)await db.doc('giftcards/'+d.id).update({activa:true,activada:hoy(),vence:v.toISOString().slice(0,10)})}catch(err){}
     try{await ampDescontar(tot.t,lineasDe(tot.t.id))}catch(err){toast('Ojo: no se pudo descontar la ampolla del inventario.')}
     if(tot.carg>0){try{const e=$('#cqEst').value,n=+$('#cqPartes').value||1,P=cqPartes(tot.carg,n),F=cqFechas(n),sv=lineasDe(tot.t.id).filter(l=>+l.precio>0).map(l=>String(l.servicio).split(':')[0]).join(' + ').slice(0,80);
       for(let i=0;i<n;i++)await db.collection('descuentos').add({estilista:e,fecha:F[i],monto:P[i],detalle:`Consumo en el salón · ${sv}${n>1?` (${i+1} de ${n})`:''} · ${fechaCorta(hoy())}`,origen:'cargo',ticketId:tot.t.id,creado:new Date().toISOString(),por:cajero||encargada()});
