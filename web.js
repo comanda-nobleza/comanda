@@ -86,7 +86,7 @@
   function libre(){const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return false;return ![...document.querySelectorAll('.sheet-bg')].some(x=>!x.hidden)}
   async function revisarVersion(){try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
     if(!v||!window.BUILD||v===window.BUILD)return;if(!nueva){nueva=v;desde=Date.now()}
-    const ir=()=>{try{if(sessionStorage.getItem('verTry')===v)return false;sessionStorage.setItem('verTry',v)}catch(e){}location.replace(location.pathname+'?v='+v);return true};
+    const ir=()=>{try{const k=(sessionStorage.getItem('verTry')||'').split('|');if(k[0]===v&&Date.now()-(+k[1]||0)<600000)return false;sessionStorage.setItem('verTry',v+'|'+Date.now())}catch(e){}location.replace(location.pathname+'?v='+v);return true};
     if(libre()&&ir())return;else if(Date.now()-desde>120000&&!document.getElementById('verBanner')){const b=document.createElement('button');b.id='verBanner';b.type='button';b.textContent='Hay una actualización de Comanda. Toca aquí para cargarla.';
       b.style.cssText='position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#D4AF37;color:#111;border:0;border-radius:999px;padding:12px 18px;font-weight:700;box-shadow:0 6px 24px rgba(0,0,0,.4)';b.onclick=()=>location.replace(location.pathname+'?v='+v);document.body.appendChild(b)}}catch(e){}}
   setInterval(revisarVersion,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)revisarVersion()});
