@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="fa29edec4982"</script>
-<script src="web.js?v=fa29edec4982"></script>
+<script>window.BUILD="40d67bf32bff"</script>
+<script src="web.js?v=40d67bf32bff"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2285,10 +2285,14 @@ document.addEventListener('click',async e=>{
 /* ---------- turnos de caja: recibir / entregar ---------- */
 const DENOM=[100,50,20,10,5,1];
 let turnoFlow=null,turnosHoy=[],turnosOk=false,cajaLocked=false,turnosUn=null,turnosDif=[],turnosDifUn=null;
-function subTurnos(){if(!db||modo!=='caja')return;if(!turnosUn)turnosUn=db.collection('turnos').where('fecha','==',hoy()).onSnapshot(s=>{turnosOk=true;turnosHoy=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.inicio||'').localeCompare(b.inicio||''));renderSoon()},()=>{});
+function subTurnos(){if(!db||modo!=='caja')return;if(!turnosUn)turnosUn=db.collection('turnos').where('fecha','==',hoy()).onSnapshot(s=>{turnosOk=true;turnosHoy=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.inicio||'').localeCompare(b.inicio||''));try{turnoLimpiarDups()}catch(e){}renderSoon()},()=>{});
   if(duena&&!turnosDifUn)turnosDifUn=db.collection('turnos').where('difPend','==',true).onSnapshot(s=>{turnosDif=s.docs.map(d=>({id:d.id,...d.data()}));renderSoon()},()=>{})}
-const turnoAbierto=()=>turnosHoy.find(t=>t.estado==='abierto')||null;
-const turnoPorRecibir=()=>turnosHoy.find(t=>t.estado==='entregado')||null;
+const turnoAbierto=()=>{const L=turnosHoy.filter(t=>t.estado==='abierto');return L.length?L[L.length-1]:null};
+const turnoPorRecibir=()=>{const L=turnosHoy.filter(t=>t.estado==='entregado');return L.length?L[L.length-1]:null};
+/* si quedaron dos cajas "abiertas" (p. ej. por tocar dos veces Recibir), o una abierta vieja después de una entrega, se cierran solas las de antes */
+const turnoDupOk=new Set();
+function turnoLimpiarDups(){if(!db||modo!=='caja')return;const L=turnosHoy.filter(t=>t.estado==='abierto'||t.estado==='entregado');if(L.length<2)return;const ult=L[L.length-1];
+  for(const t of L.slice(0,-1)){if(turnoDupOk.has(t.id))continue;if(t.estado==='entregado'&&ult.estado==='abierto'&&ult.de!==t.cajero)continue;turnoDupOk.add(t.id);db.doc('turnos/'+t.id).update({estado:'cerrado',fin:t.fin||ult.inicio,dupCerrado:true}).catch(()=>turnoDupOk.delete(t.id))}}
 const cajaEstricta=()=>cfg.cajaEstricta!==false;
 const NZ=v=>Math.abs(+v||0)>=0.005;
 async function esperadoTurno(t,hasta){hasta=hasta||new Date().toISOString();const f=t.fecha,a=t.inicio,m=s=>s.docs.map(d=>d.data());
@@ -2303,7 +2307,7 @@ async function esperadoTurno(t,hasta){hasta=hasta||new Date().toISOString();cons
 const DIF_GRANDE=1;
 function difConfirma(F,c,esp,btn,E){if(Math.abs(r2(c-esp))<DIF_GRANDE||F.okDif===r2(c))return false;F.okDif=r2(c);
   const sh=btn&&btn.closest('.sheet');if(sh){let n=sh.querySelector('.dif-grande');if(!n){n=document.createElement('div');n.className='notice warn dif-grande';sh.insertBefore(n,sh.querySelector('.actions')||null)}n.innerHTML=`<span>Contaste <b>${money(c)}</b> y se esperaba <b>${money(esp)}</b> (${c<esp?'faltan':'sobran'} ${money(Math.abs(r2(c-esp)))}). Revisa que en cada casilla esté la <b>cantidad de billetes</b>. Si está bien, toca el botón otra vez.</span>${E?resumenTurno(F.t.cajero,E,c,r2(c-esp)):''}`;n.scrollIntoView({block:'center'})}
-  if(btn)btn.textContent='Sí, el conteo está bien';return true}
+  if(btn){btn.textContent='Sí, el conteo está bien';delete btn.dataset.busy;btn.disabled=false}return true}
 function conteoHtml(k,titulo){return `<div class="cont" data-cont="${k}"><b>${titulo}</b><small class="muted">En cada casilla escribe <b>cuántos billetes</b> hay de ese valor (no el monto).</small><div class="cont-g">${DENOM.map(d=>`<label>Billetes de $${d}<input type="number" min="0" step="1" inputmode="numeric" data-den="${d}" placeholder="cantidad"></label>`).join('')}<label>Monedas $<input type="number" min="0" step="0.01" inputmode="decimal" data-mon placeholder="0.00"></label></div><div class="cont-t">Total contado: <b data-tot>$0.00</b></div></div>`}
 function conteoTotal(k){const b=document.querySelector(`[data-cont="${k}"]`);if(!b)return 0;let t=0;b.querySelectorAll('[data-den]').forEach(i=>t+=(+i.value||0)*+i.dataset.den);t+=+(b.querySelector('[data-mon]').value)||0;return r2(t)}
 function conteoDet(k){const b=document.querySelector(`[data-cont="${k}"]`),o={};if(!b)return o;b.querySelectorAll('[data-den]').forEach(i=>{if(+i.value)o['$'+i.dataset.den]=+i.value});const mo=+(b.querySelector('[data-mon]').value)||0;if(mo)o.monedas=mo;return o}
@@ -2352,6 +2356,7 @@ document.addEventListener('click',async e=>{
     if(a==='cierre'&&dia===hoy()&&!cierre.cerrado){turnoShow(`<h3>Entregar caja al cierre</h3><div class="notice warn"><span><b>Primero guarda el cierre.</b> Ve a <b>Cierre</b>, escribe el Fiscal Z y toca <b>Guardar y descargar el cierre</b>. Ahí sale el efectivo a depositar. Después vuelve aquí a entregar la caja.</span></div><div class="actions"><button type="button" class="btn primary" data-turno-x>Entendido</button></div>`);return}
     const depC=a==='cierre'?(cierre.deposito!=null?+cierre.deposito:(()=>{try{const E0=efectivoCaja(calcCierre(tickets,lineas,gastos),[]);return r2(Math.max(0,E0.sistema-E0.fondo))}catch(er){return 0}})()):0;
     turnoShow(`<h3>${a==='cierre'?'Entregar caja al cierre':'Entregar caja a '+esc(a)}</h3>${a==='cierre'?'<small>Después de entregar, caja queda bloqueada.</small>'+(vaPend().length?`<div class="notice warn"><span>Sin pagar, se cargarán a su cuota de silla: ${vaPend().map(v=>esc(v.estilista)+' '+money(v.total)).join(', ')}.</span></div>`:'')+`<label class="f">Efectivo que se saca para depositar (del cierre)<input type="number" id="turnoDep" step="0.01" min="0" inputmode="decimal" value="${depC}"></label><small>Ahora cuenta <b>solo lo que queda en caja</b> (el fondo de ${money(cfg.fondo)}), billete por billete.</small>`:'<small>Cuenta todo el efectivo, billete por billete.</small>'}${conteoHtml('s',a==='cierre'?'Lo que queda en caja':'Tu conteo')}${btns('data-turno-entregar','Entregar caja')}`);return}
+  const tb=e.target.closest('[data-turno-abrir],[data-turno-entregar],[data-turno-recibir]');if(tb){if(tb.dataset.busy)return;tb.dataset.busy='1';tb.disabled=true;setTimeout(()=>{if(tb.isConnected){delete tb.dataset.busy;tb.disabled=false}},2500)}
   if(e.target.closest('[data-turno-abrir]')){const F=turnoFlow,c=conteoTotal('a');if(!(c>0)&&F.base>0){toast('Escribe el conteo del fondo.');return}if(difConfirma(F,c,F.base,e.target.closest('[data-turno-abrir]')))return;const dif=r2(c-F.base);
     try{await db.collection('turnos').add({fecha:hoy(),cajero,inicio:new Date().toISOString(),recibido:c,conteoRecibido:conteoDet('a'),base:F.base,difApertura:dif,estado:'abierto',difPend:NZ(dif)});
       toast(NZ(dif)?`${dif<0?'Falta':'Sobra'} ${money(Math.abs(dif))} en el fondo. Quedó registrado para gerencia.`:'✓ Fondo completo. Recibiste la caja.');turnoHide()}catch(err){toast('No se pudo guardar.')}return}
@@ -2363,6 +2368,7 @@ document.addEventListener('click',async e=>{
     const dif=r2(c-ent),ahora=new Date().toISOString();
     try{await db.doc('turnos/'+F.t.id).update({estado:'cerrado',recepcion:{por:cajero,contado:c,conteo:conteoDet('r'),dif,hora:ahora},difPend:!!(F.t.difPend||NZ(dif))});
       await db.collection('turnos').add({fecha:hoy(),cajero,inicio:ahora,recibido:c,conteoRecibido:conteoDet('r'),de:F.t.cajero,estado:'abierto',difPend:false});
+      for(const o of turnosHoy.filter(x=>x.estado==='abierto'&&x.id!==F.t.id))await db.doc('turnos/'+o.id).update({estado:'cerrado',fin:ahora,dupCerrado:true}).catch(()=>{});
       turnoShow(NZ(dif)?`<h3>Recibida con diferencia</h3><div class="notice warn"><span>${esc(F.t.cajero)} entregó <b>${money(ent)}</b> y tú contaste <b>${money(c)}</b> (${dif<0?'faltan':'sobran'} ${money(Math.abs(dif))}). Quedó registrado y gerencia recibió el aviso. Tu turno empieza con lo que contaste.</span></div><div class="actions"><button type="button" class="btn primary" data-turno-x>Listo</button></div>`:`<h3>✓ Recibiste la caja</h3><p>Coincide con lo que entregó ${esc(F.t.cajero)}: <b>${money(c)}</b>. Ya puedes cobrar.</p><div class="actions"><button type="button" class="btn primary" data-turno-x>Listo</button></div>`)}catch(err){toast('No se pudo guardar.')}return}
   const rv=e.target.closest('[data-turno-rev]');if(rv){const nota=(rv.closest('.adel-row').querySelector('input')||{}).value||'';try{await db.doc('turnos/'+rv.dataset.turnoRev).update({difPend:false,revisado:{por:porGer(),fecha:new Date().toISOString(),nota:nota.trim()}});toast('Diferencia revisada')}catch(err){toast('No se pudo guardar.')}}});
 /* gerencia */
