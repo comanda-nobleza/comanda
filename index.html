@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="86a45d4673a5"</script>
-<script src="web.js?v=86a45d4673a5"></script>
+<script>window.BUILD="204050136b31"</script>
+<script src="web.js?v=204050136b31"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -397,6 +397,11 @@ body.m-duena .no-duena{display:none!important}
 .cxe .tw{margin:0 8px 10px}
 .caja-in.duenas{border-top:1px dashed var(--line,#ccc);padding-top:14px;margin-top:6px}
 body:not(.m-est) .only-est{display:none!important}
+body:not(.m-com) .only-com{display:none!important}
+.com-seg{display:flex;gap:6px;margin:4px 0 14px;flex-wrap:wrap}.com-seg button{flex:1;min-width:0}
+.com-pro{padding:10px 0;border-top:1px solid var(--line)}.com-pro b{display:block;margin-bottom:6px}
+.com-sl{display:flex;flex-wrap:wrap;gap:6px}.com-sl button{padding:6px 10px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;font-size:.9rem}
+.com-sol{padding:10px 0;border-top:1px solid var(--line);display:grid;gap:2px}
 
 .prac-bar{position:sticky;top:0;z-index:30;display:flex;gap:10px;align-items:center;justify-content:center;padding:6px 16px;background:var(--accent);color:var(--accent-ink);font-size:14px;text-align:center}
 .prac-bar .btn{background:var(--accent-ink);color:var(--accent);border-color:var(--accent-ink)}
@@ -619,6 +624,7 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
   </section>
 
   <!-- CAJA -->
+  <section class="view" id="v-com" hidden><div id="comBox"></div></section>
   <section class="view" id="v-tareas" hidden><div class="tareas-hoy only-caja"></div></section>
   <section class="view" id="v-formulas" hidden><h2>Fórmulas y productos por anotar</h2><div id="formTel"></div></section>
   <section class="view" id="v-caja" hidden>
@@ -795,6 +801,10 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
   <!-- AJUSTES -->
   <section class="view" id="v-ajustes" hidden>
     <div class="row between"><h2>Ajustes del salón</h2><button class="btn primary" id="ajGuardar">Guardar cambios</button></div>
+    <details class="panel" id="ajCom" style="margin-bottom:14px"><summary><b>Ejecutiva comercial</b> <small class="muted">· acceso a disponibilidad y solicitudes de cita</small></summary>
+      <small>Entra desde la pantalla de inicio con «Ejecutiva comercial». Solo ve horas libres (sin nombres de clientas ni teléfonos) y pide citas que caja o gerencia aprueban.</small>
+      <div class="grid2" style="gap:10px;margin-top:10px"><label>Nombre<input id="ajComNom" autocomplete="off"></label><label>PIN (4 a 8 números)<input id="ajComPin" inputmode="numeric" maxlength="8" autocomplete="off"></label></div>
+      <div class="actions"><button type="button" class="btn primary" id="ajComOk">Guardar ejecutiva</button></div></details>
     <div class="grid2">
       <div class="panel">
         <h3>Personal</h3>
@@ -1051,6 +1061,21 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
 </div>
 
 <!-- Sheet: cerrar agenda -->
+<div class="sheet-bg" id="comSolSheet" hidden>
+  <form class="sheet" id="comSolForm" novalidate style="display:grid;gap:10px">
+    <h3>Solicitar cita</h3>
+    <small class="muted">Caja o gerencia la revisa y te avisa aquí si quedó aprobada.</small>
+    <label>Empresa o convenio<input id="comEmp" list="comEmpL" autocomplete="off" placeholder="Ej.: Copa Airlines"><datalist id="comEmpL"></datalist></label>
+    <label>Nombre de la persona<input id="comCli" autocomplete="off"></label>
+    <label>Teléfono<input id="comTel" type="tel" inputmode="tel" autocomplete="off" placeholder="6000-0000"></label>
+    <label>Servicio<select id="comSvc"></select></label>
+    <label>Profesional<select id="comEst"></select></label>
+    <div class="grid2" style="gap:10px"><label>Fecha<input id="comFecha" type="date"></label><label>Hora<input id="comHora" type="time" step="900"></label></div>
+    <label>Nota (opcional)<input id="comNota" autocomplete="off" placeholder="Ej.: viene con su compañera"></label>
+    <small id="comErr" class="neg" hidden></small>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="comEnviar">Enviar solicitud</button></div>
+  </form>
+</div>
 <div class="sheet-bg" id="paqVSheet" hidden>
   <div class="sheet">
     <h3>Vender paquete</h3>
@@ -1175,13 +1200,14 @@ var TOUR_AUTO=false; /* recorrido guiado automático apagado (pedido de gerencia
 function setModo(m,nombre,d){
   if(typeof avReset==='function')avReset();
   modo=m;soy=nombre||'';duena=m==='caja'&&!!d;store.set('duena',duena||null);document.body.classList.toggle('m-duena',duena);store.set('modo',m||null);store.set('soy',soy||null);
-  document.body.classList.toggle('m-est',m==='est');document.body.classList.toggle('m-caja',m==='caja');
+  document.body.classList.toggle('m-est',m==='est');document.body.classList.toggle('m-caja',m==='caja');document.body.classList.toggle('m-com',m==='com');
   $('#top').hidden=!m;
-  $('#quienLbl').textContent=m==='est'?soy:m==='caja'?(duena?'Gerencia · '+(cajero&&cajero!=='Gerencia'?cajero:''):'Caja · '+(cajero||encargada())):'';
+  $('#quienLbl').textContent=m==='com'?soy+' · Comercial':m==='est'?soy:m==='caja'?(duena?'Gerencia · '+(cajero&&cajero!=='Gerencia'?cajero:''):'Caja · '+(cajero||encargada())):'';
   agModo();
   if(typeof subMisVA==='function')subMisVA();
   if(m==='est'){dia!==hoy()&&setDia(hoy());subMisAdel();subMisPed();subMisExt();subMisAlq();subMisDesc();subVac();revisarPerfil();setTab(esLimp(soy)?'mias':esRecep(soy)?'venta':'clientas')}
-  else if(m==='caja'){subVac();setTab(duena?'resumen':'caja')}
+  else if(m==='caja'){subVac();subSolPend();setTab(duena?'resumen':'caja')}
+  else if(m==='com'){agDia=hoy();subAgenda();subSolMias();setTab('com')}
   else setTab('inicio');
   if(m&&!PRAC&&TOUR_AUTO)setTimeout(()=>tourStart(false),900);else if(!m&&typeof tourEnd==='function'&&tourS)tourEnd();
 }
@@ -1221,7 +1247,7 @@ function setTab(t){
   $$('#tabs button,#bnav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===t));
   $$('.view').forEach(v=>v.hidden=v.id!=='v-'+vt);try{renderTnav()}catch(e){}if(t==='formulas'||t==='tareas')try{renderDyn()}catch(e){}
   if(modo==='est'&&t==='clientas')$('#v-agenda').hidden=false;
-  if(t==='ajustes'&&!ajDirty)renderAjustes();
+  if(t==='ajustes'&&!ajDirty)renderAjustes();if(t==='ajustes')try{ajComRender()}catch(e){}
   if(t==='mias'){miasCache=null;renderMias()}
   if(t==='quincena'&&db&&!qData)calcQ();
   if(t==='inicio')renderInicio();
@@ -1234,16 +1260,72 @@ $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-ta
 $('#bnav').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)setTab(b.dataset.tab)});
 $('#salir').onclick=()=>setModo('');
 let yo=store.get('yo')||'',verAlq=false;
+/* ---------- ejecutiva comercial: disponibilidad y solicitudes de cita ---------- */
+function comercialesL(){return Array.isArray(cfg.comerciales)&&cfg.comerciales.length?cfg.comerciales:[{nombre:'Mailenys Díaz',pin:''}]}
+function entrarCom(n){const c=comercialesL().find(x=>x.nombre===n),pin=c&&String(c.pin||'').trim();if(PRAC){setModo('com',n);return}if(!pin){toast('Pide a gerencia tu PIN de ejecutiva comercial.');return}
+  if(store.get('pin:'+n)===pin){setModo('com',n);return}pinPedir(n,pin,()=>{store.set('pin:'+n,pin);setModo('com',n)})}
+let SOL_MIAS=[],SOL_PEND=[],unsubSol=null,comSub='disp',comArea='',comSlot=null;
+function subSolMias(){if(unsubSol){unsubSol();unsubSol=null}SOL_MIAS=[];if(!db||modo!=='com')return;unsubSol=db.collection('solicitudes').where('comercial','==',soy).onSnapshot(s=>{SOL_MIAS=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));renderCom()},()=>{})}
+function subSolPend(){if(unsubSol){unsubSol();unsubSol=null}SOL_PEND=[];if(!db||modo!=='caja')return;unsubSol=db.collection('solicitudes').where('estado','==','pendiente').onSnapshot(s=>{SOL_PEND=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.fecha+a.inicio).localeCompare(b.fecha+b.inicio));try{renderDyn()}catch(e){}},()=>{})}
+function comPros(a){const L=atienden().map(e=>e.nombre),f=L.filter(n=>areasDe(n).includes(a));return f.length?f:L}
+function comLibres(n,f){if(new Date(f+'T12:00:00').getDay()===0)return [];const e=cfg.estilistas.find(x=>x.nombre===n)||{},ini=9*60,fin=aMin(e.extraDesde||'19:00')||19*60,
+  busy=[...citas.filter(c=>c.fecha===f&&c.estilista===n&&activa(c)).map(c=>[aMin(c.inicio),finDe(c)]),...bloqueos.filter(b=>b.fecha===f&&b.estilista===n).map(b=>b.todoDia?[0,1440]:[aMin(b.desde),aMin(b.hasta)])],
+  ya=f===hoy()?aMin(new Date().toTimeString().slice(0,5))+30:0,out=[];for(let t=ini;t+60<=fin;t+=30)if(t>=ya&&!busy.some(([a,b])=>t<b&&t+60>a))out.push(deMin(t));return out}
+const solEst=x=>x.estado==='aprobada'?'<span class="chip ok">✓ Aprobada</span>':x.estado==='rechazada'?'<span class="chip neg">No aprobada</span>':'<span class="chip warn">⏳ Pendiente de aprobar</span>';
+function renderCom(){const box=$('#comBox');if(!box||modo!=='com')return;const A=areasConSvc();if(!comArea||!A.includes(comArea))comArea=A[0]||'';const pend=SOL_MIAS.filter(x=>x.estado==='pendiente').length;
+  let h=`<div class="com-seg"><button class="btn ${comSub==='disp'?'primary':''}" data-com-sub="disp">📅 Disponibilidad</button><button class="btn ${comSub==='sol'?'primary':''}" data-com-sub="sol">📨 Mis solicitudes${pend?` (${pend})`:''}</button></div>`;
+  if(comSub==='disp'){const d=agDia,dom=new Date(d+'T12:00:00').getDay()===0;
+    h+=`<div class="row between" style="margin-bottom:10px"><button class="btn small" data-com-dia="-1" ${d<=hoy()?'disabled':''}>‹</button><b>${d===hoy()?'Hoy · ':''}${new Date(d+'T12:00:00').toLocaleDateString('es-PA',{weekday:'long',day:'numeric',month:'long'})}</b><button class="btn small" data-com-dia="1">›</button></div>
+    <div class="pick" style="margin-bottom:8px">${A.map(a=>`<button type="button" data-com-area="${esc(a)}" aria-pressed="${a===comArea}">${esc(a)}</button>`).join('')}</div>
+    <small class="muted">Toca una hora libre para pedir la cita. Cada hora es para servicios de hasta 1 hora; caja ajusta si el servicio dura más.</small>`;
+    if(dom)h+=`<div class="empty">El salón no abre los domingos.</div>`;
+    else{const P=comPros(comArea);h+=P.map(n=>{const L=comLibres(n,d);return `<div class="com-pro"><b>${esc(n)}</b>${L.length?`<div class="com-sl">${L.map(t=>`<button type="button" data-com-slot="${esc(n)}|${t}">${h12(t)}</button>`).join('')}</div>`:'<small class="muted">Sin horas libres este día</small>'}</div>`}).join('')}
+    h+=`<div style="margin-top:14px"><button class="btn" data-com-slot="|">+ Solicitar cita sin hora definida</button></div>`}
+  else h+=SOL_MIAS.length?SOL_MIAS.map(x=>`<div class="com-sol"><div class="row between"><b>${esc(x.cliente)}</b>${solEst(x)}</div><small>${esc(x.convenio||'')}${x.convenio?' · ':''}${esc(x.servicio||'')}</small>
+      <small>${x.estado==='aprobada'?`Cita: <b>${fechaCorta(x.fechaFinal||x.fecha)} ${h12(x.inicioFinal||x.inicio)}</b> con ${esc(x.estFinal||x.estilista||'')}`:`Pedida: ${fechaCorta(x.fecha)}${x.inicio?' '+h12(x.inicio):''}${x.estilista?' con '+esc(x.estilista):''}`}</small>${x.estado==='rechazada'&&x.motivo?`<small class="neg">${esc(x.motivo)}</small>`:''}</div>`).join(''):'<div class="empty">Todavía no has enviado solicitudes.</div>';
+  box.innerHTML=h}
+document.addEventListener('click',e=>{if(modo!=='com')return;const t=e.target;
+  const sb=t.closest('[data-com-sub]');if(sb){comSub=sb.dataset.comSub;renderCom();return}
+  const dd=t.closest('[data-com-dia]');if(dd){const x=new Date(agDia+'T12:00:00');x.setDate(x.getDate()+(+dd.dataset.comDia));const f=x.toISOString().slice(0,10);if(f<hoy())return;agDia=f;subAgenda();renderCom();return}
+  const ar=t.closest('[data-com-area]');if(ar){comArea=ar.dataset.comArea;renderCom();return}
+  const sl=t.closest('[data-com-slot]');if(sl){const [n,h]=sl.dataset.comSlot.split('|');comAbrir(n,h);return}});
+function comAbrir(n,h){const S=cfg.servicios.filter(x=>!(+x.sesiones>0)),SA=S.filter(x=>norm(x.area)===comArea),opt=x=>`<option value="${esc(x.nombre)}">${esc(x.nombre)}</option>`;
+  $('#comSvc').innerHTML='<option value="">— Elige el servicio —</option>'+(SA.length?`<optgroup label="${esc(comArea)}">${SA.map(opt).join('')}</optgroup>`:'')+[...new Set(S.map(x=>norm(x.area)))].filter(a=>a!==comArea).map(a=>`<optgroup label="${esc(a)}">${S.filter(x=>norm(x.area)===a).map(opt).join('')}</optgroup>`).join('');
+  $('#comEst').innerHTML='<option value="">Cualquiera disponible</option>'+atienden().map(e=>`<option>${esc(e.nombre)}</option>`).join('');$('#comEst').value=n||'';
+  $('#comFecha').value=agDia;$('#comFecha').min=hoy();$('#comHora').value=h||'';$('#comErr').hidden=true;
+  $('#comEmpL').innerHTML=[...new Set(SOL_MIAS.map(x=>x.convenio).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
+  $('#comSolSheet').hidden=false;setTimeout(()=>$('#comEmp').focus(),50)}
+$('#comSolForm').addEventListener('submit',async e=>{e.preventDefault();const v=id=>$(id).value.trim(),err=m=>{$('#comErr').textContent=m;$('#comErr').hidden=false};
+  const emp=v('#comEmp'),cli=v('#comCli'),tel=v('#comTel'),svc=v('#comSvc'),f=v('#comFecha'),h=v('#comHora');
+  if(!cli)return err('Escribe el nombre de la persona.');if(String(tel).replace(/\D/g,'').length<7)return err('Escribe un teléfono válido.');if(!svc)return err('Elige el servicio.');if(!f||f<hoy())return err('Elige una fecha de hoy en adelante.');
+  const sv=cfg.servicios.find(x=>x.nombre===svc)||{},b=$('#comEnviar');b.disabled=true;
+  try{await db.collection('solicitudes').add({tipo:'cita',comercial:soy,convenio:emp,cliente:cli,tel,servicio:svc,area:norm(sv.area||''),estilista:v('#comEst'),fecha:f,inicio:h,duracion:+sv.duracion||60,nota:v('#comNota'),estado:'pendiente',creado:new Date().toISOString()});
+    $('#comSolSheet').hidden=true;['#comCli','#comTel','#comNota'].forEach(x=>$(x).value='');comSub='sol';renderCom();toast('Solicitud enviada. Te avisamos aquí cuando caja la apruebe.')}catch(x){err('No se pudo enviar ('+(x.code||'error')+').')}finally{b.disabled=false}});
+/* caja: aprobar o rechazar */
+let ciSol=null;
+function solAprobar(id){const x=SOL_PEND.find(z=>z.id===id);if(!x)return;openCita(null);ciSol=x;$('#ciTit').textContent='Aprobar solicitud de '+primerNombre(x.comercial);
+  $('#ciCliente').value=x.cliente;$('#ciTel').value=x.tel||'';$('#ciFecha').value=x.fecha;$('#ciHora').value=x.inicio||'';$('#ciEst').value=x.estilista||'';
+  ciSvcs=x.servicio?[{s:x.servicio,e:''}]:[];renderCiSvcs();setCiDur(x.duracion||60);$('#ciNota').value=`Solicitada por ${x.comercial}${x.convenio?' · '+x.convenio:''}${x.nota?' · '+x.nota:''}`;$('#ciGuardar').textContent='Aprobar y agendar'}
+function solRechazar(id){const x=SOL_PEND.find(z=>z.id===id);if(!x)return;let d=$('#solNoSheet');if(!d){d=document.createElement('div');d.id='solNoSheet';d.className='sheet-bg';document.body.appendChild(d)}
+  d.innerHTML=`<form class="sheet" style="max-width:420px;display:grid;gap:10px" novalidate><h3>No aprobar la solicitud</h3><small class="muted">${esc(x.cliente)} · ${esc(x.servicio||'')} · ${fechaCorta(x.fecha)}${x.inicio?' '+h12(x.inicio):''}</small>
+    <label>Motivo para ${esc(primerNombre(x.comercial))}<input id="solNoMot" value="No hay disponibilidad a esa hora. Propón otra, por favor." autocomplete="off"></label>
+    <div class="actions"><button type="button" class="btn ghost" data-solx>Cancelar</button><button class="btn danger">No aprobar</button></div></form>`;d.hidden=false;
+  d.querySelector('[data-solx]').onclick=()=>{d.hidden=true};d.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await db.doc('solicitudes/'+id).update({estado:'rechazada',motivo:$('#solNoMot').value.trim(),respPor:enCaja()||(duena?porGer():'Caja'),resp:new Date().toISOString()});d.hidden=true;toast('Solicitud no aprobada. '+primerNombre(x.comercial)+' lo verá en su app.')}catch(err){toast('No se pudo guardar ('+(err.code||'error')+').')}}}
+document.addEventListener('click',e=>{if(modo!=='caja')return;const a=e.target.closest('[data-sol-ok]');if(a){solAprobar(a.dataset.solOk);return}const r=e.target.closest('[data-sol-no]');if(r)solRechazar(r.dataset.solNo)});
+function ajComRender(){const c=comercialesL()[0]||{};if($('#ajComNom')&&document.activeElement!==$('#ajComNom'))$('#ajComNom').value=c.nombre||'';if($('#ajComPin')&&document.activeElement!==$('#ajComPin'))$('#ajComPin').value=c.pin||''}
+document.addEventListener('click',async e=>{if(!e.target.closest('#ajComOk')||!duena||!db)return;const n=$('#ajComNom').value.trim(),p=$('#ajComPin').value.trim();if(!n)return toast('Escribe el nombre.');if(!/^\d{4,8}$/.test(p))return toast('El PIN debe tener de 4 a 8 números.');
+  const otros=[cfg.pinCaja,cfg.pinDuenas,...cfg.estilistas.map(x=>x.pin)].map(x=>String(x||'').trim()).filter(Boolean);if(otros.includes(p))return toast('Ese PIN ya lo usa otra persona. Elige uno distinto.');
+  const L=[{...(comercialesL()[0]||{}),nombre:n,pin:p}];try{await db.doc('config/main').update({comerciales:L});cfg.comerciales=L;toast('Ejecutiva guardada. Ya puede entrar con su PIN.')}catch(x){toast('No se pudo guardar ('+(x.code||'error')+').')}});
 function renderInicio(){
   const conYo=!!yo&&(!cfgLoaded||todos().some(e=>e.nombre===yo));
   $('#yoBox').hidden=!conYo;$('#todos').hidden=conYo;if(conYo)$('#yoNom').textContent=yo;
   $('#todos').style.display=conYo?'none':'grid';$('#todos').style.gap='22px';
   {const dc=store.get('disp')==='caja';$('#cajaBlk').style.order=dc?-1:0;$('#cajaBlk').style.borderTop=dc?'0':'';$('#cajaBlk').style.paddingTop=dc?'0':'';$('#cajaTit').innerHTML=dc?'<h2>Caja</h2>':'Encargada de caja';$('#profTit').textContent=dc?'Profesionales':'¿Quién eres?';$('#profBlk').style.order=dc?2:0;$('.caja-in.duenas').style.order=dc?1:0;}$('#yoBox').style.display=conYo?'grid':'none';
   const alqReal=e=>esExt(e)&&+e.alquiler>0,evs=externos().filter(e=>!alqReal(e)),alqs=externos().filter(alqReal),lista=verAlq==='alq'?alqs:verAlq==='ev'?evs:planta(),bt=e=>`<button data-nombre="${esc(e.nombre)}">${esc(e.nombre)}</button>`;
-  $('#nombres').innerHTML=todos().length?(verAlq?`<button class="alq-back" data-alq-ver="0">‹ Personal de planta</button>`:'')+lista.map(bt).join('')+(!verAlq&&evs.length?`<button class="alq-btn" data-alq-ver="ev">Soy eventual</button>`:'')+(!verAlq&&alqs.length?`<button class="alq-btn" data-alq-ver="alq">Soy independiente</button>`:''):`<div class="empty" style="grid-column:1/-1">${cfgLoaded?'Todavía no hay estilistas. La encargada los agrega en Caja → Ajustes.':'Cargando nombres…'}</div>`;
+  $('#nombres').innerHTML=todos().length?(verAlq?`<button class="alq-back" data-alq-ver="0">‹ Personal de planta</button>`:'')+lista.map(bt).join('')+(!verAlq&&evs.length?`<button class="alq-btn" data-alq-ver="ev">Soy eventual</button>`:'')+(!verAlq&&alqs.length?`<button class="alq-btn" data-alq-ver="alq">Soy independiente</button>`:'')+(!verAlq?comercialesL().map(c=>`<button class="alq-btn" data-com-ent="${esc(c.nombre)}">Ejecutiva comercial · ${esc(primerNombre(c.nombre))}</button>`).join(''):''):`<div class="empty" style="grid-column:1/-1">${cfgLoaded?'Todavía no hay estilistas. La encargada los agrega en Caja → Ajustes.':'Cargando nombres…'}</div>`;
   $('#cajaPin').hidden=!cfg.pinCaja;$('#duenaPin').hidden=!cfg.pinDuenas;
 }
-$('#nombres').addEventListener('click',e=>{const v=e.target.closest('[data-alq-ver]');if(v){verAlq=v.dataset.alqVer==='0'?false:v.dataset.alqVer;renderInicio();return}const b=e.target.closest('[data-nombre]');if(b){entrarEst(b.dataset.nombre,true)}});
+$('#nombres').addEventListener('click',e=>{const ce=e.target.closest('[data-com-ent]');if(ce){entrarCom(ce.dataset.comEnt);return}const v=e.target.closest('[data-alq-ver]');if(v){verAlq=v.dataset.alqVer==='0'?false:v.dataset.alqVer;renderInicio();return}const b=e.target.closest('[data-nombre]');if(b){entrarEst(b.dataset.nombre,true)}});
 $('#yoEntrar').onclick=()=>entrarEst(yo,false);
 function pinDe(n){const e=cfg.estilistas.find(x=>x.nombre===n);return e&&String(e.pin||'').trim()}
 function entrarEst(n,recordar){const pin=pinDe(n),caja=store.get('disp')==='caja';
@@ -2257,7 +2339,7 @@ function renderTareas(){const bxs=document.querySelectorAll('.tareas-hoy');if(!b
   const mant=D.mant.map(x=>pr(x,msgMant(x))).join(''),react=D.react.map(x=>pr({...x},msgReact({nombre:(x.doc&&x.doc.nombre)||x.cliente,pts:0}))).join(''),oth=x=>pr(x,x.t==='cum'?msgCumple({nombre:x.cliente.split(' ')[0]}):msgVence(x)),cumF=D.otros.filter(x=>x.t==='cum'&&x.f>h),cumA=D.otros.filter(x=>x.t==='cum'&&x.f<h),otrosH=D.otros.filter(x=>!(x.t==='cum'&&x.f!==h)),otros=otrosH.map(oth).join('');
   const cumFR=x=>row(`<b>${esc(x.cliente)}</b> <span class="chip gris">🎂 Cumple el ${fechaCorta(x.f)}</span><br><small>Felicitar ese día · ya se le sumaron ${ptsCumple()} puntos</small>`,`<button type="button" class="btn small" disabled title="Se activa el día de su cumpleaños">🔒 Se activa el ${fechaCorta(x.f).replace(',','').replace(/ \S+$/,'')}</button>`);
   const RT=rutTareas(h);
-  const DM=diaMismo(),nA=A.conf.length+A.rep.length+A.form.length+cumA.length+RT.atr.length,nH=L.length+DM.length+H.conf.length+D.rec.length+H.rep.length+H.form.length+D.mant.length+D.react.length+otrosH.length+RT.hoy.length,hh=TH.hechas;
+  const DM=diaMismo(),nA=A.conf.length+A.rep.length+A.form.length+cumA.length+RT.atr.length,nH=SOL_PEND.length+L.length+DM.length+H.conf.length+D.rec.length+H.rep.length+H.form.length+D.mant.length+D.react.length+otrosH.length+RT.hoy.length,hh=TH.hechas;
   const sec=(cls,ic,tit,n,sub,body)=>`<section class="th-sec ${cls}"><div class="th-sh"><span class="th-ic">${ic}</span><b>${tit}</b><span class="th-n">${n}</span>${sub?`<small class="muted">${sub}</small>`:''}</div>${body}</section>`;
   const vacio=t=>`<div class="th-vacio">${t}</div>`;
   const atrHtml=sec('atr'+(nA?'':' cero'),'⚠️','Atrasadas',nA,'',nA?
@@ -2267,6 +2349,7 @@ function renderTareas(){const bxs=document.querySelectorAll('.tareas-hoy');if(!b
     grp('a-cum','🎂 Cumpleaños sin felicitar','ya pasó el día',cumA.length,cumA.map(oth).join(''))+grp('a-rut','🗂️ Tareas del equipo','de días anteriores',RT.atr.length,RT.atr.map(x=>rutRow(x)).join('')):vacio('✓ Nada atrasado'));
   const hoyHtml=sec('hoy','📋','Tareas de hoy',nH,'',(nH?
     grp('rut','🗂️ Tareas del equipo','',RT.hoy.length,RT.hoy.map(x=>rutRow(x)).join(''))+
+    grp('sol','📨 Solicitudes de cita','las pide la ejecutiva comercial; aprueba o no',SOL_PEND.length,SOL_PEND.map(x=>row(`<b>${esc(x.cliente)}</b> <span class="chip warn">${fechaCorta(x.fecha)}${x.inicio?' '+h12(x.inicio):''}</span><br><small>${esc(x.servicio||'')}${x.estilista?' · con '+esc(x.estilista):' · cualquiera disponible'} · pide ${esc(primerNombre(x.comercial))}${x.convenio?' · '+esc(x.convenio):''}${x.nota?' · '+esc(x.nota):''}</small>`,`<button class="btn small primary" data-sol-ok="${x.id}">Aprobar y agendar</button><button class="btn small ghost" data-sol-no="${x.id}">No aprobar</button>`)).join(''))+
     grp('lib','🚫 No confirmaron · liberar espacio','no respondieron antes de las 7:00 p. m.',L.length,L.map(confR).join(''))+
     grp('dm','⏰ Recordar la cita de hoy','citas del lunes, 3 horas antes',DM.length,DM.map(({c,tel})=>row(`<b>${esc(c.cliente)}</b> <span class="chip warn">Hoy ${h12(c.inicio)}</span><br><small>${esc(atiendeTxt(c))} · confirmada el sábado${tel?'':' · '+sinTel}</small>`,wa(tel,msgDiaMismo(c),`data-ag="recdia" data-id="${c.id}"`,'Enviar recordatorio')||`<button class="btn small" data-ag="recdia" data-id="${c.id}">Ya se lo recordé</button>`)).join(''))+
     grp('conf','📅 Confirmar citas','las de mañana (se habilitan a las 2:00 p. m.)',H.conf.length,H.conf.map(confR).join(''))+(pcLuego().length?`<p class="muted" style="margin:4px 0 8px"><small>🔒 ${pcLuego().length} cita${pcLuego().length>1?'s':''} de ${fechaCorta(pcLuego()[0].fecha)} para confirmar · se habilita${pcLuego().length>1?'n':''} hoy a las 2:00 p. m.</small></p>`:'')+
@@ -2496,7 +2579,7 @@ function svcFix1(){if(!duena||!db||!cfgLoaded||cfg.svcFix1||!cfg.servicios||!cfg
 function decFix2(){if(!duena||!db||!cfgLoaded||cfg.decFix2||!cfg.estilistas.length)return;let ch=false;const arr=cfg.estilistas.map(e=>{const v=/^(rita|pedro|mateo)(\s|$)/i.test(e.nombre||'');if(!!e.decimo===v)return e;ch=true;return {...e,decimo:v}});if(ch)cfg.estilistas=arr;cfg.decFix2=true;db.doc('config/main').update({...(ch?{estilistas:arr}:{}),decFix2:true}).catch(()=>{cfg.decFix2=false})}
 function decFix1(){if(!duena||!db||!cfgLoaded||cfg.decFix1||!cfg.estilistas.length)return;const r=cfg.estilistas.find(e=>/^rita(\s|$)/i.test(e.nombre||''));cfg.decFix1=true;const u={decFix1:true};if(r){const M=JSON.parse(JSON.stringify(cfg.decHist||{}));M[r.nombre]={...(M[r.nombre]||{}),'2026-08-31':[{c:'Quincena',m:381.88}],'2026-09-15':[{c:'Quincena',m:375.09}],'2026-09-30':[{c:'Quincena',m:377.81}],'2026-10-15':[{c:'Quincena',m:357.50}],'2026-10-31':[{c:'Quincena',m:383.02}],'2026-11-15':[{c:'Salario 1 al 5 nov',m:108.33},{c:'Vacaciones 6 al 20 nov',m:349.74}]};u.decHist=M;cfg.decHist=M}db.doc('config/main').update(u).catch(()=>{cfg.decFix1=false})}
 function salFix1(){if(!duena||!db||!cfgLoaded||cfg.salFix1||!cfg.estilistas.length)return;const P={pedro:[500,600],rita:[650,700]};let ch=false;const arr=cfg.estilistas.map(e=>{const k=Object.keys(P).find(k=>new RegExp('^'+k+'(\\s|$)','i').test(e.nombre||''));if(!k||e.salDesde)return e;const [ant,nue]=P[k],bono=+e.comisionFija||0;ch=true;const o={...e,salAnt:r2(ant-bono),salDesde:'2026-12-01'};return o});if(ch)cfg.estilistas=arr;cfg.salFix1=true;db.doc('config/main').update({...(ch?{estilistas:arr}:{}),salFix1:true}).catch(()=>{cfg.salFix1=false})}
-function renderDyn(){try{renderSwRol()}catch(e){}if(modo==='caja'){try{salFix1()}catch(e){}try{decFix1()}catch(e){}try{decFix2()}catch(e){}try{svcFix1()}catch(e){}try{svcFix2()}catch(e){}try{svcFix4()}catch(e){}try{svcFix5()}catch(e){}try{svcFix6()}catch(e){}try{areaFix1()}catch(e){}try{comFix1()}catch(e){}try{fanFix1()}catch(e){}try{svcFix7()}catch(e){}try{svcFix8()}catch(e){}try{svcFix3()}catch(e){}try{decFix3()}catch(e){}try{salFix4()}catch(e){}try{vacFix1()}catch(e){}try{ingFix1()}catch(e){}try{hxFix1()}catch(e){}try{hxFix2()}catch(e){}try{salFix2()}catch(e){}try{salFix3()}catch(e){}try{domFix1()}catch(e){}try{lineasSinDescFix()}catch(e){}try{subSaldos();const sr=$('#saldosRes');if(sr){const h=saldosResHtml();if(sr.innerHTML!==h)sr.innerHTML=h}}catch(e){}try{subTareas();renderTareas()}catch(e){console.warn(e)}try{renderTelExtra()}catch(e){}}{const nb=$('#nuevaBtn'),v=modo==='est'&&abreCuentas(soy);nb.hidden=!v;nb.style.display=v?'':'none';if(!v)$('#nuevaForm').hidden=true}
+function renderDyn(){try{renderSwRol()}catch(e){}if(modo==='com'){try{renderCom()}catch(e){}return}if(modo==='caja'){try{salFix1()}catch(e){}try{decFix1()}catch(e){}try{decFix2()}catch(e){}try{svcFix1()}catch(e){}try{svcFix2()}catch(e){}try{svcFix4()}catch(e){}try{svcFix5()}catch(e){}try{svcFix6()}catch(e){}try{areaFix1()}catch(e){}try{comFix1()}catch(e){}try{fanFix1()}catch(e){}try{svcFix7()}catch(e){}try{svcFix8()}catch(e){}try{svcFix3()}catch(e){}try{decFix3()}catch(e){}try{salFix4()}catch(e){}try{vacFix1()}catch(e){}try{ingFix1()}catch(e){}try{hxFix1()}catch(e){}try{hxFix2()}catch(e){}try{salFix2()}catch(e){}try{salFix3()}catch(e){}try{domFix1()}catch(e){}try{lineasSinDescFix()}catch(e){}try{subSaldos();const sr=$('#saldosRes');if(sr){const h=saldosResHtml();if(sr.innerHTML!==h)sr.innerHTML=h}}catch(e){}try{subTareas();renderTareas()}catch(e){console.warn(e)}try{renderTelExtra()}catch(e){}}{const nb=$('#nuevaBtn'),v=modo==='est'&&abreCuentas(soy);nb.hidden=!v;nb.style.display=v?'':'none';if(!v)$('#nuevaForm').hidden=true}
   try{renderViejas()}catch(e){}
   try{revisarAvisos()}catch(e){}
   if(modo!=='caja'&&cajaLocked)aplicarLock();
@@ -4681,7 +4764,7 @@ $('#ciDurMin').addEventListener('input',e=>{ciDur=Math.max(0,Math.round(+e.targe
 ['ciEst','ciFecha','ciHora'].forEach(i=>$('#'+i).addEventListener('change',()=>{ciForzar=false;$('#ciErr').hidden=true;$('#ciGuardar').textContent='Guardar cita'}));
 function ticketDeCita(c){return tickets.find(t=>t.id===c.ticketId)||tickets.find(t=>t.citaId===c.id)||(c.grupo?tickets.find(t=>citas.some(x=>x.grupo===c.grupo&&(x.id===t.citaId||x.ticketId===t.id))):null)||null}
 function openCita(c){if(modo!=='caja'){toast('La agenda la maneja caja.');return}
-  citaEdit=c||null;ciForzar=false;ciHoras={};
+  ciSol=null;citaEdit=c||null;ciForzar=false;ciHoras={};
   $('#ciTit').textContent=c?'Editar cita':'Nueva cita';
   $('#ciEst').innerHTML='<option value="">— Elige profesional —</option>'+atienden().map(e=>`<option>${esc(e.nombre)}</option>`).join('');
   $('#ciSvcList').innerHTML=cfg.servicios.map(s=>`<option value="${esc(s.nombre)}">`).join('');
@@ -4796,6 +4879,7 @@ $('#citaForm').addEventListener('submit',async e=>{
     if(citaEdit)toast('Cita actualizada'+nP+(cambioHora&&citaEdit.estado==='confirmada'&&modo==='caja'?'. Avísale el cambio a la clienta.':''));
     else{const pf=fecha!==agDia?` para el ${fechaCorta(fecha)}`:'';toast(modo==='caja'?(tel?`Cita guardada${pf}${nP}. Saldrá en Tareas de hoy cuando toque confirmarla.`:`Cita guardada${pf}${nP}. Agrega el teléfono para confirmarla por WhatsApp.`):`Cita guardada${pf}${nP}. Recepción se la confirma a la clienta.`)}
     $('#citaSheet').hidden=true;
+    if(ciSol&&!citaEdit){const x=ciSol;ciSol=null;db.doc('solicitudes/'+x.id).update({estado:'aprobada',citaId:guardadas[0]||'',fechaFinal:fecha,inicioFinal:ini,estFinal:est,respPor:enCaja()||(duena?porGer():'Caja'),resp:new Date().toISOString()}).catch(()=>{});guardadas.forEach(id=>db.doc('citas/'+id).update({comercial:x.comercial,convenio:x.convenio||'',solicitudId:x.id}).catch(()=>{}))}
     if(modo==='caja'&&!citaEdit&&tel&&fecha>=hoy()){const c0={...base,estilista:est,inicio:ini,servicio:plan.flatMap(p=>p.servicios).join(' + ')},l=waLink(tel,msgAviso(c0));if(l){$('#avisoTxt').textContent=msgAviso(c0);const a=$('#avisoEnviar');a.href=l;a.onclick=()=>{guardadas.forEach(id=>db.doc('citas/'+id).update({avisoEnv:new Date().toISOString()}).catch(()=>{}));setTimeout(()=>{$('#avisoSheet').hidden=true},300)};$('#avisoSheet').hidden=false}}
   }catch(err){toast('No se pudo guardar la cita ('+(err.code||'error')+').')}finally{btn.disabled=false}
 });
