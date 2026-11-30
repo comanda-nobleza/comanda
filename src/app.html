@@ -579,6 +579,7 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
   <section class="view" id="v-resumen" hidden>
     <h2>Tareas pendientes</h2>
     <div id="pinAviso"></div>
+    <div id="convRes"></div>
     <div id="saldosRes"></div>
     <div id="resNada" class="res-ok" hidden>✓ No hay tareas pendientes. Todo está al día.</div>
     <div id="adelPendBox"></div>
@@ -1040,6 +1041,26 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
 </div>
 
 <!-- Sheet: cerrar agenda -->
+<div class="sheet-bg" id="convFichaSheet" hidden>
+  <form class="sheet" id="convFichaForm" novalidate style="display:grid;gap:10px">
+    <h3>Registrar empresa</h3>
+    <small class="muted">Queda protegida a tu nombre por 60 días. Gerencia la revisa y, al aprobarla, le da su código de convenio.</small>
+    <label>Empresa<input id="fiEmp" autocomplete="off"></label>
+    <div class="grid2" style="gap:10px"><label>RUC (opcional)<input id="fiRuc" autocomplete="off"></label><label>Sector<select id="fiSec"><option>Banca / finanzas</option><option>Aerolínea / turismo</option><option>Educación</option><option>Salud / seguros</option><option>Eventos</option><option>Otro</option></select></label></div>
+    <label>Tipo de acuerdo<select id="fiTipo"><option value="pequena">Empresa pequeña · menos de 50 colaboradores</option><option value="mediana">Empresa mediana · 50 a 200</option><option value="grande">Empresa grande · más de 200</option><option value="clinica">Clínica o cirujano</option><option value="hotel">Hotel · referidos de huéspedes</option></select></label>
+    <label>Contacto (nombre y cargo)<input id="fiCon" autocomplete="off"></label>
+    <div class="grid2" style="gap:10px"><label>Teléfono<input id="fiTel" type="tel" inputmode="tel" autocomplete="off"></label><label>Correo<input id="fiMail" type="email" autocomplete="off"></label></div>
+    <fieldset style="border:0;padding:0;margin:0;display:grid;gap:6px"><small>¿Qué le interesa?</small><div class="row" style="gap:12px;flex-wrap:wrap"><label class="chk"><input type="checkbox" data-fi-int="Convenio colaboradores" checked> Convenio</label><label class="chk"><input type="checkbox" data-fi-int="Gift cards"> Gift cards</label><label class="chk"><input type="checkbox" data-fi-int="Eventos"> Eventos</label><label class="chk"><input type="checkbox" data-fi-int="Bienestar"> Bienestar</label></div></fieldset>
+    <label>Observaciones<input id="fiObs" autocomplete="off"></label>
+    <small id="fiErr" class="neg" hidden></small>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="fiEnviar">Enviar ficha</button></div>
+  </form>
+</div>
+<div class="sheet-bg" id="convSheet" hidden>
+  <div class="sheet"><h3>Convenio empresarial</h3><small id="convCli" class="muted"></small><div id="convList" style="display:grid;gap:8px;margin:12px 0"></div>
+    <small class="muted">Se aplica 15% en servicios rápidos (blower, corte, lavados, uñas, depilación, cejas y pestañas) y 10% en color, alisados, tratamientos, masajes y faciales. No aplica a productos ni paquetes.</small>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Cerrar</button></div></div>
+</div>
 <div class="sheet-bg" id="comSolSheet" hidden>
   <form class="sheet" id="comSolForm" novalidate style="display:grid;gap:10px">
     <h3>Solicitar cita</h3>
@@ -1185,8 +1206,8 @@ function setModo(m,nombre,d){
   agModo();
   if(typeof subMisVA==='function')subMisVA();
   if(m==='est'){dia!==hoy()&&setDia(hoy());subMisAdel();subMisPed();subMisExt();subMisAlq();subMisDesc();subVac();revisarPerfil();setTab(esLimp(soy)?'mias':esRecep(soy)?'venta':'clientas')}
-  else if(m==='caja'){subVac();subSolPend();setTab(duena?'resumen':'caja')}
-  else if(m==='com'){agDia=hoy();subAgenda();subSolMias();setTab('com')}
+  else if(m==='caja'){subVac();subSolPend();subConv();setTab(duena?'resumen':'caja')}
+  else if(m==='com'){agDia=hoy();subAgenda();subSolMias();subConv();setTab('com')}
   else setTab('inicio');
   if(m&&!PRAC&&TOUR_AUTO)setTimeout(()=>tourStart(false),900);else if(!m&&typeof tourEnd==='function'&&tourS)tourEnd();
 }
@@ -1239,6 +1260,64 @@ $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-ta
 $('#bnav').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)setTab(b.dataset.tab)});
 $('#salir').onclick=()=>setModo('');
 let yo=store.get('yo')||'',verAlq=false;
+
+/* ---------- convenios empresariales (ejecutiva comercial) ---------- */
+let CONV=[],USOS=[],unsubConv=[];
+function subConv(){unsubConv.forEach(u=>u());unsubConv=[];CONV=[];USOS=[];if(!db)return;const m=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+  const q=modo==='com'?db.collection('convenios').where('comercial','==',soy):db.collection('convenios'),qu=modo==='com'?db.collection('convenioUsos').where('comercial','==',soy):db.collection('convenioUsos');
+  unsubConv.push(q.onSnapshot(s=>{CONV=m(s);try{renderDyn()}catch(e){}},()=>{}));unsubConv.push(qu.onSnapshot(s=>{USOS=m(s);try{renderDyn()}catch(e){}},()=>{}))}
+const CONV_TIPO={pequena:'Empresa pequeña',mediana:'Empresa mediana',grande:'Empresa grande',clinica:'Clínica',hotel:'Hotel · huéspedes'};
+const convMin=c=>c.tipo==='clinica'?4:c.tipo==='hotel'?5:8,convUnidad=c=>c.tipo==='clinica'?'pacientes':c.tipo==='hotel'?'huéspedes':'colaboradores';
+function convOrden(c){const F=CONV.filter(x=>x.comercial===c.comercial&&x.estado==='activo'&&x.firmado).sort((a,b)=>(a.firmado+a.creado).localeCompare(b.firmado+b.creado));return F.findIndex(x=>x.id===c.id)+1}
+function convHon(c){const o=convOrden(c),alto=o>=3;if(c.tipo==='hotel')return {total:75,m1:0,m2:75,o};const t=c.tipo==='clinica'?(alto?125:100):{pequena:[50,75],mediana:[100,125],grande:[150,175]}[c.tipo||'pequena'][alto?1:0];return {total:t,m1:r2(t/2),m2:r2(t-r2(t/2)),o}}
+const convCuenta=c=>new Set(USOS.filter(u=>u.convenioId===c.id).map(u=>u.clienteKey)).size;
+function convEstado(c){const h=convHon(c),n=convCuenta(c),min=convMin(c),P=c.pagos||{},hoyS=hoy();const parts=[];
+  if(h.m1)parts.push({k:'m1',lbl:'1.ª mitad · al firmar',monto:P.m1?P.m1.monto:h.m1,due:true,pag:P.m1});
+  parts.push({k:'m2',lbl:h.m1?`2.ª mitad · al llegar a ${min} ${convUnidad(c)}`:`Pago único · al llegar a ${min} ${convUnidad(c)}`,monto:P.m2?P.m2.monto:h.m2,due:n>=min,pag:P.m2});return {h,n,min,parts}}
+const convPct=l=>{if(l.venta||l.paqueteId||l.paqueteSes||esCC(l.servicio))return 0;const nm=String(l.servicio||''),sv=cfg.servicios.find(x=>x.nombre===nm.split(':')[0].trim())||{},t=[l.area,sv.area,sv.pestana,nm].join(' ');
+  if(/lavado/i.test(nm))return 15;return /color|tinte|mecha|balayage|reverso|decolor|matiz|alisad|keratin|botox|bioplast|nanoplast|tratamiento|ampolla|reconstrucc|hidrataci|masaje|drenaje|marcaci|facial|radiofrec|células/i.test(t)?10:15};
+function convChip(t){if(!t.convenio)return '';return `<div class="notice ok" style="margin:4px 0;padding:6px 10px">🏢 Convenio <b>${esc(t.convenio.empresa)}</b> · descuento aplicado (15% / 10%)</div>`}
+function convAbrir(tid){const t=tickets.find(x=>x.id===tid);if(!t)return;$('#convCli').textContent='Para '+t.cliente;const A=CONV.filter(c=>c.estado==='activo').sort((a,b)=>a.empresa.localeCompare(b.empresa));
+  $('#convList').innerHTML=(t.convenio?`<button type="button" class="btn ghost danger" data-conv-quitar="${t.id}">Quitar convenio ${esc(t.convenio.empresa)}</button>`:'')+(A.length?A.map(c=>`<button type="button" class="btn paqv-b" data-conv-ap="${c.id}" data-tk="${t.id}" ${t.convenio&&t.convenio.id===c.id?'aria-pressed="true"':''}><span>${esc(c.empresa)}<br><small class="muted">${esc(CONV_TIPO[c.tipo]||'')} · código ${esc(c.codigo||'')}</small></span><b>${t.convenio&&t.convenio.id===c.id?'Aplicar a lo nuevo':'Aplicar'}</b></button>`).join(''):'<div class="empty">Todavía no hay convenios aprobados.</div>');$('#convSheet').hidden=false}
+async function convAplicar(cid,tid,b){const c=CONV.find(x=>x.id===cid),t=tickets.find(x=>x.id===tid);if(!c||!t)return;b.disabled=true;try{let n=0;
+  for(const l of lineasDe(tid)){if(l.convPct!=null)continue;const p=convPct(l);if(!p)continue;const pn=+l.precio||0,np=r2(pn*(1-p/100));await db.doc('lineas/'+l.id).update({convPct:p,convPrecioNormal:pn,precio:np,convenioId:c.id});n++}
+  await db.doc('tickets/'+tid).update({convenio:{id:c.id,empresa:c.empresa,codigo:c.codigo||'',comercial:c.comercial||''}});
+  await db.doc('convenioUsos/'+c.id+'_'+tid).set({convenioId:c.id,comercial:c.comercial||'',empresa:c.empresa,cliente:t.cliente,clienteKey:ckey(t.cliente),ticketId:tid,fecha:t.fecha||hoy(),creado:new Date().toISOString()});
+  $('#convSheet').hidden=true;toast(`Convenio ${c.empresa} aplicado a ${n} servicio${n===1?'':'s'}.`)}catch(e){toast('No se pudo aplicar ('+(e.code||'error')+').')}finally{b.disabled=false}}
+async function convQuitar(tid,b){const t=tickets.find(x=>x.id===tid);if(!t||!t.convenio)return;b.disabled=true;try{for(const l of lineasDe(tid)){if(l.convPct==null)continue;await db.doc('lineas/'+l.id).update({precio:+l.convPrecioNormal||0,convPct:null,convPrecioNormal:null,convenioId:null})}
+  await db.doc('convenioUsos/'+t.convenio.id+'_'+tid).delete().catch(()=>{});await db.doc('tickets/'+tid).update({convenio:null});$('#convSheet').hidden=true;toast('Convenio quitado. Los precios volvieron a lo normal.')}catch(e){toast('No se pudo quitar ('+(e.code||'error')+').')}finally{b.disabled=false}}
+document.addEventListener('click',e=>{const a=e.target.closest('[data-conv-ap]');if(a){convAplicar(a.dataset.convAp,a.dataset.tk,a);return}const q=e.target.closest('[data-conv-quitar]');if(q){if(!armed(q))return;convQuitar(q.dataset.convQuitar,q)}});
+/* ficha (ejecutiva) */
+function fichaAbrir(){['#fiEmp','#fiRuc','#fiCon','#fiTel','#fiMail','#fiObs'].forEach(x=>$(x).value='');$('#fiErr').hidden=true;$('#convFichaSheet').hidden=false;setTimeout(()=>$('#fiEmp').focus(),50)}
+$('#convFichaForm').addEventListener('submit',async e=>{e.preventDefault();const v=x=>$(x).value.trim(),err=m=>{$('#fiErr').textContent=m;$('#fiErr').hidden=false};const emp=v('#fiEmp');if(!emp)return err('Escribe el nombre de la empresa.');if(!v('#fiCon'))return err('Escribe el contacto.');
+  const k=ckey(emp);try{const q=await db.collection('convenios').where('empresaKey','==',k).get();const ya=q.docs.map(d=>d.data()).find(x=>x.estado==='activo'||(x.estado==='pendiente'&&(x.protegidaHasta||'')>=hoy()));if(ya)return err(ya.comercial===soy?'Ya registraste esta empresa.':'Esta empresa ya está registrada por otra persona.')}catch(x){}
+  const d=new Date();d.setDate(d.getDate()+60);const b=$('#fiEnviar');b.disabled=true;
+  try{await db.collection('convenios').add({empresa:emp,empresaKey:k,ruc:v('#fiRuc'),sector:v('#fiSec'),tipo:$('#fiTipo').value,contacto:v('#fiCon'),tel:v('#fiTel'),correo:v('#fiMail'),interes:[...document.querySelectorAll('[data-fi-int]')].filter(x=>x.checked).map(x=>x.dataset.fiInt),obs:v('#fiObs'),comercial:soy,estado:'pendiente',creado:new Date().toISOString(),protegidaHasta:d.toISOString().slice(0,10)});
+    $('#convFichaSheet').hidden=true;toast('Ficha enviada. Queda protegida a tu nombre por 60 días.')}catch(x){err('No se pudo enviar ('+(x.code||'error')+').')}finally{b.disabled=false}});
+/* vista de la ejecutiva */
+function comCierresHtml(){const M=CONV.filter(c=>c.comercial===soy).sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));let cob=0,pc=0,pe=0;
+  const rows=M.map(c=>{if(c.estado!=='activo'){const venc=c.estado==='pendiente'&&(c.protegidaHasta||'')<hoy();return `<div class="com-sol"><div class="row between"><b>${esc(c.empresa)}</b>${c.estado==='pendiente'?(venc?'<span class="chip neg">Protección vencida</span>':'<span class="chip warn">🕒 En revisión</span>'):'<span class="chip neg">No aprobado</span>'}</div><small>${esc(CONV_TIPO[c.tipo]||'')}${c.estado==='pendiente'&&!venc?` · protegida hasta ${fechaCorta(c.protegidaHasta)}`:''}</small>${c.motivo?`<small class="neg">${esc(c.motivo)}</small>`:''}</div>`}
+    const E=convEstado(c);E.parts.forEach(p=>{if(p.pag)cob+=+p.monto;else if(p.due)pc+=+p.monto;else pe+=+p.monto});
+    return `<div class="com-sol"><div class="row between"><b>${esc(c.empresa)}</b><span class="chip ok">✓ Firmado · ${E.h.o}.º acuerdo</span></div><small>${esc(CONV_TIPO[c.tipo]||'')} · código ${esc(c.codigo||'')} · firmado ${fechaCorta(c.firmado)}</small>
+      <small><b>${Math.min(E.n,E.min)} de ${E.min}</b> ${convUnidad(c)} atendidos${E.n>E.min?` (${E.n} en total)`:''}</small>
+      ${E.parts.map(p=>`<div class="rent-r"><small>${p.lbl}</small><small><b>${money(p.monto)}</b> ${p.pag?'<span class="pos">✓ cobrado</span>':p.due?'<span class="warn">por cobrar</span>':'<span class="muted">pendiente</span>'}</small></div>`).join('')}</div>`}).join('');
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><div class="panel" style="padding:10px"><small>Por cobrar</small><div style="font-size:1.4rem;font-weight:800">${money(pc)}</div><small class="muted">se paga el 15 y el último del mes</small></div><div class="panel" style="padding:10px"><small>Ya cobrado</small><div style="font-size:1.4rem;font-weight:800">${money(cob)}</div><small class="muted">pendiente por visitas: ${money(pe)}</small></div></div>
+    <button class="btn primary" data-com-ficha style="width:100%;margin-bottom:8px">+ Registrar empresa</button>${rows||'<div class="empty">Todavía no has registrado empresas.</div>'}`}
+document.addEventListener('click',e=>{if(e.target.closest('[data-com-ficha]'))fichaAbrir()});
+/* gerencia: aprobar fichas y marcar pagos */
+function renderConvRes(){const box=$('#convRes');if(!box)return;if(!duena){box.innerHTML='';return}const P=CONV.filter(c=>c.estado==='pendiente'),A=CONV.filter(c=>c.estado==='activo');
+  const porPagar=[];A.forEach(c=>convEstado(c).parts.forEach(p=>{if(p.due&&!p.pag)porPagar.push({c,p})}));if(!P.length&&!porPagar.length&&!A.length){box.innerHTML='';return}
+  box.innerHTML=`<div class="adel"><h3>🏢 Convenios empresariales</h3>
+   ${P.map(c=>`<div class="adel-row"><div><b>${esc(c.empresa)}</b> <span class="chip warn">Ficha de ${esc(primerNombre(c.comercial))}</span><br><small>${esc(CONV_TIPO[c.tipo]||'')} · ${esc(c.sector||'')} · ${esc(c.contacto||'')}${c.tel?' · '+esc(c.tel):''}${c.correo?' · '+esc(c.correo):''}<br>Interés: ${esc((c.interes||[]).join(', ')||'—')}${c.obs?' · '+esc(c.obs):''} · protegida hasta ${fechaCorta(c.protegidaHasta)}</small></div>
+     <div class="row" style="gap:6px;flex-wrap:wrap"><input data-conv-cod="${c.id}" value="${esc(convCodSug(c))}" style="width:110px" aria-label="Código"><select data-conv-tipo="${c.id}">${Object.entries(CONV_TIPO).map(([k,v])=>`<option value="${k}" ${k===c.tipo?'selected':''}>${v}</option>`).join('')}</select><button class="btn small primary" data-conv-ok="${c.id}">Aprobar convenio</button><button class="btn small ghost" data-conv-no="${c.id}">No aprobar</button></div></div>`).join('')}
+   ${porPagar.length?`<b style="display:block;margin-top:8px">Honorarios por pagar</b>`+porPagar.map(({c,p})=>`<div class="adel-row"><div><b>${esc(primerNombre(c.comercial))}</b> · ${esc(c.empresa)}<br><small>${p.lbl}</small></div><div class="row" style="gap:6px"><b>${money(p.monto)}</b><button class="btn small primary" data-conv-pag="${c.id}|${p.k}|${p.monto}">Marcar pagado</button></div></div>`).join(''):''}
+   ${A.length?`<details style="margin-top:8px"><summary>Convenios activos (${A.length})</summary>${A.map(c=>{const E=convEstado(c);return `<div class="adel-row"><div><b>${esc(c.empresa)}</b> · ${esc(c.codigo||'')}<br><small>${esc(CONV_TIPO[c.tipo]||'')} · ${esc(primerNombre(c.comercial))} · ${Math.min(E.n,E.min)} de ${E.min} ${convUnidad(c)}</small></div><small>${E.parts.map(p=>`${money(p.monto)} ${p.pag?'✓':p.due?'por pagar':'pendiente'}`).join(' · ')}</small></div>`}).join('')}</details>`:''}</div>`}
+function convCodSug(c){const b=String(c.empresa||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9 ]/g,'').split(/\s+/).filter(Boolean);let k=(b[0]||'CONV').slice(0,8);let i=2;while(CONV.some(x=>x.id!==c.id&&x.codigo===k))k=(b[0]||'CONV').slice(0,6)+i++;return k}
+document.addEventListener('click',async e=>{if(!duena||!db)return;const ok=e.target.closest('[data-conv-ok]'),no=e.target.closest('[data-conv-no]'),pg=e.target.closest('[data-conv-pag]');
+  if(ok){const id=ok.dataset.convOk,cod=(document.querySelector(`[data-conv-cod="${id}"]`).value||'').trim().toUpperCase(),tp=document.querySelector(`[data-conv-tipo="${id}"]`).value;if(!cod)return toast('Escribe el código del convenio.');if(CONV.some(x=>x.id!==id&&x.codigo===cod))return toast('Ese código ya existe.');
+    ok.disabled=true;try{await db.doc('convenios/'+id).update({estado:'activo',codigo:cod,tipo:tp,firmado:hoy(),aprobadoPor:porGer()});toast('Convenio aprobado. Ya aparece en caja.')}catch(x){toast('No se pudo aprobar.')}finally{ok.disabled=false}return}
+  if(no){if(!armed(no))return;try{await db.doc('convenios/'+no.dataset.convNo).update({estado:'rechazado',motivo:'No aprobado por gerencia',respPor:porGer()});toast('Ficha no aprobada.')}catch(x){toast('No se pudo guardar.')}return}
+  if(pg){if(!armed(pg))return;const [id,k,m]=pg.dataset.convPag.split('|');try{const c=CONV.find(x=>x.id===id)||{};await db.doc('convenios/'+id).update({pagos:{...(c.pagos||{}),[k]:{monto:+m,fecha:hoy(),por:porGer()}}});toast('Pago marcado. La ejecutiva lo ve como cobrado.')}catch(x){toast('No se pudo guardar.')}}});
 /* ---------- ejecutiva comercial: disponibilidad y solicitudes de cita ---------- */
 function comercialesL(){return Array.isArray(cfg.comerciales)&&cfg.comerciales.length?cfg.comerciales:[{nombre:'Mailenys Díaz',pin:''}]}
 function entrarCom(n){const c=comercialesL().find(x=>x.nombre===n),pin=c&&String(c.pin||'').trim();if(PRAC){setModo('com',n);return}if(!pin){toast('Pide a gerencia tu PIN de ejecutiva comercial.');return}
@@ -1252,7 +1331,7 @@ function comLibres(n,f){if(new Date(f+'T12:00:00').getDay()===0)return [];const 
   ya=f===hoy()?aMin(new Date().toTimeString().slice(0,5))+30:0,out=[];for(let t=ini;t+60<=fin;t+=30)if(t>=ya&&!busy.some(([a,b])=>t<b&&t+60>a))out.push(deMin(t));return out}
 const solEst=x=>x.estado==='aprobada'?'<span class="chip ok">✓ Aprobada</span>':x.estado==='rechazada'?'<span class="chip neg">No aprobada</span>':'<span class="chip warn">⏳ Pendiente de aprobar</span>';
 function renderCom(){const box=$('#comBox');if(!box||modo!=='com')return;const A=areasConSvc();if(!comArea||!A.includes(comArea))comArea=A[0]||'';const pend=SOL_MIAS.filter(x=>x.estado==='pendiente').length;
-  let h=`<div class="com-seg"><button class="btn ${comSub==='disp'?'primary':''}" data-com-sub="disp">📅 Disponibilidad</button><button class="btn ${comSub==='sol'?'primary':''}" data-com-sub="sol">📨 Mis solicitudes${pend?` (${pend})`:''}</button></div>`;
+  let h=`<div class="com-seg"><button class="btn ${comSub==='disp'?'primary':''}" data-com-sub="disp">📅 Agenda</button><button class="btn ${comSub==='sol'?'primary':''}" data-com-sub="sol">📨 Citas${pend?` (${pend})`:''}</button><button class="btn ${comSub==='cie'?'primary':''}" data-com-sub="cie">💼 Cierres</button></div>`;
   if(comSub==='disp'){const d=agDia,dom=new Date(d+'T12:00:00').getDay()===0;
     h+=`<div class="row between" style="margin-bottom:10px"><button class="btn small" data-com-dia="-1" ${d<=hoy()?'disabled':''}>‹</button><b>${d===hoy()?'Hoy · ':''}${new Date(d+'T12:00:00').toLocaleDateString('es-PA',{weekday:'long',day:'numeric',month:'long'})}</b><button class="btn small" data-com-dia="1">›</button></div>
     <div class="pick" style="margin-bottom:8px">${A.map(a=>`<button type="button" data-com-area="${esc(a)}" aria-pressed="${a===comArea}">${esc(a)}</button>`).join('')}</div>
@@ -1260,6 +1339,7 @@ function renderCom(){const box=$('#comBox');if(!box||modo!=='com')return;const A
     if(dom)h+=`<div class="empty">El salón no abre los domingos.</div>`;
     else{const P=comPros(comArea);h+=P.map(n=>{const L=comLibres(n,d);return `<div class="com-pro"><b>${esc(n)}</b>${L.length?`<div class="com-sl">${L.map(t=>`<button type="button" data-com-slot="${esc(n)}|${t}">${h12(t)}</button>`).join('')}</div>`:'<small class="muted">Sin horas libres este día</small>'}</div>`}).join('')}
     h+=`<div style="margin-top:14px"><button class="btn" data-com-slot="|">+ Solicitar cita sin hora definida</button></div>`}
+  else if(comSub==='cie')h+=comCierresHtml();
   else h+=SOL_MIAS.length?SOL_MIAS.map(x=>`<div class="com-sol"><div class="row between"><b>${esc(x.cliente)}</b>${solEst(x)}</div><small>${esc(x.convenio||'')}${x.convenio?' · ':''}${esc(x.servicio||'')}</small>
       <small>${x.estado==='aprobada'?`Cita: <b>${fechaCorta(x.fechaFinal||x.fecha)} ${h12(x.inicioFinal||x.inicio)}</b> con ${esc(x.estFinal||x.estilista||'')}`:`Pedida: ${fechaCorta(x.fecha)}${x.inicio?' '+h12(x.inicio):''}${x.estilista?' con '+esc(x.estilista):''}`}</small>${x.estado==='rechazada'&&x.motivo?`<small class="neg">${esc(x.motivo)}</small>`:''}</div>`).join(''):'<div class="empty">Todavía no has enviado solicitudes.</div>';
   box.innerHTML=h}
@@ -1388,7 +1468,7 @@ function ticketCard(t,mode){
   const espPend=ls.some(l=>l.especial&&l.especial.estado==='pendiente');
   const btns=mode==='est'
     ?`${del}<button class="btn primary" data-act="add-svc" data-id="${t.id}">+ Mi servicio</button>`
-    :`${del}<button class="btn small" data-act="add-svc" data-id="${t.id}">+ Servicio</button>${cfg.servicios.some(x=>+x.sesiones>0)?`<button class="btn small" data-act="vender-paq" data-id="${t.id}">🎟️ Paquete</button>`:''}<button class="btn primary small" data-act="cobrar" data-id="${t.id}" ${ls.length&&!espPend?'':'disabled'} ${espPend?'title="Primero autoriza o rechaza el precio especial"':''}>Cerrar cuenta</button>`;
+    :`${del}<button class="btn small" data-act="add-svc" data-id="${t.id}">+ Servicio</button>${cfg.servicios.some(x=>+x.sesiones>0)?`<button class="btn small" data-act="vender-paq" data-id="${t.id}">🎟️ Paquete</button>`:''}${CONV.some(c=>c.estado==='activo')||t.convenio?`<button class="btn small" data-act="conv" data-id="${t.id}">🏢 Convenio</button>`:''}<button class="btn primary small" data-act="cobrar" data-id="${t.id}" ${ls.length&&!espPend?'':'disabled'} ${espPend?'title="Primero autoriza o rechaza el precio especial"':''}>Cerrar cuenta</button>`;
   const tot=mode==='est'?`<small>${ls.length} servicio${ls.length===1?'':'s'}</small>`:`<span class="tot">${money(sub)}<small style="font-weight:400"> + ITBMS</small></span>`;
   const puedeAt=mode==='caja'||(mode==='est'&&abreCuentas(soy));
   const atHtml=`<div class="at-row">${puedeAt?`<label class="at-l">👤 Atiende <select class="at-sel" data-atiende="${t.id}" aria-label="Quién la atiende">${atOpts(t.atiende||'','').replace('¿Quién la atiende? (opcional)','— sin elegir —')}${t.atiende&&!atienden().some(e=>e.nombre===t.atiende)?`<option selected>${esc(t.atiende)}</option>`:''}</select></label>`:t.atiende?`<span>👤 Atiende: <b>${esc(t.atiende)}</b></span>`:''}${t.atiende&&t.creadoPor&&t.creadoPor!==t.atiende?`<small class="muted">abrió ${esc(t.creadoPor)}</small>`:''}</div>`;
@@ -1397,7 +1477,7 @@ function ticketCard(t,mode){
   return `<article class="ticket${ed?' editando':''}"><div class="head"><span class="cliente">${esc(t.cliente)}</span><span class="hora">llegó ${hora(t.creado)}</span></div>
   ${mode==='caja'?saldoAviso(t):''}
   ${ed?edHtml:puedeAt?atHtml.replace(/<\/div>$/,`<button type="button" class="btn small ghost tk-edb" data-tked-ir="${t.id}" title="Corregir el nombre de la clienta">✏️ Corregir nombre</button></div>`):atHtml}
-  ${mode==='caja'?paqChip(t):''}<ul class="lines">${items}</ul>
+  ${mode==='caja'?paqChip(t)+convChip(t):''}<ul class="lines">${items}</ul>
   ${mode!=='est'&&t.descSol?(()=>{const d=t.descSol,con=r2(sub-(d.base!=null?+d.base:sub)*(+d.pct||0)/100);return d.estado==='aprobada'?`<div class="notice ok" style="margin:6px 0"><span>✓ Descuento de <b>${d.pct}%</b>${d.detalle?' en '+esc(d.detalle):''} autorizado por ${esc(d.resp||'gerencia')} · con descuento: <b>${money(con)}</b> + ITBMS. Se aplica al tocar «Cerrar cuenta».</span></div>`:d.estado==='pendiente'?`<div class="notice warn" style="margin:6px 0"><span>⏳ Descuento de ${d.pct}% esperando autorización de gerencia.</span></div>`:`<div class="notice warn" style="margin:6px 0"><span>✗ Gerencia no autorizó el descuento de ${d.pct}%.</span></div>`})():''}
   <div class="foot">${tot}<span class="row" style="gap:6px">${btns}</span></div></article>`;
 }
@@ -2457,7 +2537,7 @@ function renderDifRev(){const bx=$('#difRevBox');if(!bx)return;if(!duena||!(difR
   bx.innerHTML=(cierreSols.length?`<div class="adel-pend"><h3>Piden abrir un cierre (${cierreSols.length})</h3>${cierreSols.map(x=>`<div class="adel-row"><div><b>${fechaCorta(x.fecha)}</b><br><small>${esc(x.reabrirSol.por)}: «${esc(x.reabrirSol.motivo)}»</small></div><button type="button" class="btn small" data-cierre-ir="${esc(x.fecha)}">Ver el cierre</button></div>`).join('')}</div>`:'')+(difRev.length?`<div class="adel" style="gap:8px"><h3>Diferencias explicadas por caja (${difRev.length})</h3>${difRev.map(x=>`<div style="display:grid;gap:4px;border-top:1px solid var(--line);padding-top:8px"><div class="row between"><b>${fechaCorta(x.fecha)}</b><button type="button" class="btn small" data-difrev="${esc(x.id)}">Revisado</button></div>${Object.values(x.difExp).map(d=>`<small>${esc(d.lbl||'')} · <b>${money(Math.abs(+d.monto||0))}</b> · ${esc(d.motivo||'')}: ${esc(d.detalle||'')} <span class="muted">(${esc(d.por||'')})</span></small>`).join('')}</div>`).join('')}</div>`:'')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cierre-ir]');if(!b)return;try{$('#gSwitch [data-g="op"]').click()}catch(err){}setTimeout(()=>{setDia(b.dataset.cierreIr);setTab('cierre')},50)});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-difrev]');if(!b)return;try{await db.doc('cierres/'+b.dataset.difrev).update({difRev:{por:porGer(),fecha:new Date().toISOString()}})}catch(err){toast('No se pudo guardar.')}});
-function renderResumen(){subDifRev();renderDifRev();subRevisar();renderRevisar();
+function renderResumen(){try{renderConvRes()}catch(e){}subDifRev();renderDifRev();subRevisar();renderRevisar();
   if(db&&!resCitasUn)resCitasUn=db.collection('citas').where('fecha','>=',hoy()).where('fecha','<=',manana()).onSnapshot(s=>{resCitas=s.docs.map(d=>({id:d.id,...d.data()}));if(tab==='resumen')renderResumen()},()=>{});
   const k=(l,v,sub)=>`<div class="kpi"><span>${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   if(dia===hoy()){
@@ -3309,6 +3389,7 @@ document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
   const id=b.dataset.id, act=b.dataset.act;
   if(act==='add-svc')openSvc(tickets.find(t=>t.id===id));
+  if(act==='conv'){convAbrir(id);return}
   if(act==='vender-paq'){const t=tickets.find(x=>x.id===id);if(!t)return;const CCD=[{nombre:'Club Cero Canas · Siempre Impecable (2 sesiones)',precio:177.52,sesiones:2,area:'Club Cero Canas'},{nombre:'Club Cero Canas · Cero Canas VIP (4 sesiones)',precio:345.75,sesiones:4,area:'Club Cero Canas'}];
     PAQV=[...CCD.filter(d=>!cfg.servicios.some(x=>x.nombre===d.nombre)),...cfg.servicios.filter(x=>+x.sesiones>0)];const A=[...new Set(PAQV.map(x=>norm(x.area)||'Otros'))].sort((a,b)=>(b==='Club Cero Canas')-(a==='Club Cero Canas'));
     $('#paqVCli').textContent='Para '+t.cliente;$('#paqVList').innerHTML=A.map(a=>`<b style="margin-top:6px">${esc(a)}</b>`+PAQV.map((x,i)=>({x,i})).filter(o=>(norm(o.x.area)||'Otros')===a).map(({x,i})=>`<button type="button" class="btn paqv-b" data-paqv="${i}" data-tk="${t.id}"><span>${esc(x.nombre.replace(/^Club Cero Canas · /,''))}<br><small class="muted">${+x.sesiones} sesiones</small></span><b>${money(r2((+x.precio||0)*(1+(+cfg.itbms||0)/100)))}<br><small class="muted">con ITBMS</small></b></button>`).join('')).join('');$('#paqVSheet').hidden=false}
