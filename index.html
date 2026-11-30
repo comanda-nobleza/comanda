@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="17d02b224488"</script>
-<script src="web.js?v=17d02b224488"></script>
+<script>window.BUILD="bcd47fbb0529"</script>
+<script src="web.js?v=bcd47fbb0529"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1322,7 +1322,7 @@ function renderInicio(){
   $('#todos').style.display=conYo?'none':'grid';$('#todos').style.gap='22px';
   {const dc=store.get('disp')==='caja';$('#cajaBlk').style.order=dc?-1:0;$('#cajaBlk').style.borderTop=dc?'0':'';$('#cajaBlk').style.paddingTop=dc?'0':'';$('#cajaTit').innerHTML=dc?'<h2>Caja</h2>':'Encargada de caja';$('#profTit').textContent=dc?'Profesionales':'¿Quién eres?';$('#profBlk').style.order=dc?2:0;$('.caja-in.duenas').style.order=dc?1:0;}$('#yoBox').style.display=conYo?'grid':'none';
   const alqReal=e=>esExt(e)&&+e.alquiler>0,evs=externos().filter(e=>!alqReal(e)),alqs=externos().filter(alqReal),lista=verAlq==='alq'?alqs:verAlq==='ev'?evs:planta(),bt=e=>`<button data-nombre="${esc(e.nombre)}">${esc(e.nombre)}</button>`;
-  $('#nombres').innerHTML=todos().length?(verAlq?`<button class="alq-back" data-alq-ver="0">‹ Personal de planta</button>`:'')+lista.map(bt).join('')+(!verAlq&&evs.length?`<button class="alq-btn" data-alq-ver="ev">Soy eventual</button>`:'')+(!verAlq&&alqs.length?`<button class="alq-btn" data-alq-ver="alq">Soy independiente</button>`:'')+(!verAlq?comercialesL().map(c=>`<button class="alq-btn" data-com-ent="${esc(c.nombre)}">Ejecutiva comercial · ${esc(primerNombre(c.nombre))}</button>`).join(''):''):`<div class="empty" style="grid-column:1/-1">${cfgLoaded?'Todavía no hay estilistas. La encargada los agrega en Caja → Ajustes.':'Cargando nombres…'}</div>`;
+  $('#nombres').innerHTML=todos().length?(verAlq?`<button class="alq-back" data-alq-ver="0">‹ Personal de planta</button>`:'')+(verAlq==='com'?comercialesL().map(c=>`<button data-com-ent="${esc(c.nombre)}">${esc(primerNombre(c.nombre))}</button>`).join(''):lista.map(bt).join(''))+(!verAlq&&evs.length?`<button class="alq-btn" data-alq-ver="ev">Soy eventual</button>`:'')+(!verAlq&&alqs.length?`<button class="alq-btn" data-alq-ver="alq">Soy independiente</button>`:'')+(!verAlq&&comercialesL().length?`<button class="alq-btn" data-alq-ver="com">Ejecutivo comercial</button>`:''):`<div class="empty" style="grid-column:1/-1">${cfgLoaded?'Todavía no hay estilistas. La encargada los agrega en Caja → Ajustes.':'Cargando nombres…'}</div>`;
   $('#cajaPin').hidden=!cfg.pinCaja;$('#duenaPin').hidden=!cfg.pinDuenas;
 }
 $('#nombres').addEventListener('click',e=>{const ce=e.target.closest('[data-com-ent]');if(ce){entrarCom(ce.dataset.comEnt);return}const v=e.target.closest('[data-alq-ver]');if(v){verAlq=v.dataset.alqVer==='0'?false:v.dataset.alqVer;renderInicio();return}const b=e.target.closest('[data-nombre]');if(b){entrarEst(b.dataset.nombre,true)}});
