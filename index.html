@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="5e9d42bc232d"</script>
-<script src="web.js?v=5e9d42bc232d"></script>
+<script>window.BUILD="33e292577687"</script>
+<script src="web.js?v=33e292577687"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1218,7 +1218,7 @@ const externos=()=>cfg.estilistas.filter(esExt);
 const optsProf=(sel)=>{const o=e=>`<option ${e.nombre===sel?'selected':''}>${esc(e.nombre)}</option>`,ex=externos();return ex.length?`<optgroup label="Personal de planta">${planta().map(o).join('')}</optgroup><optgroup label="Independientes y externos">${ex.map(o).join('')}</optgroup>`:planta().map(o).join('')};
 const pctVenta=()=>cfg.comisionVenta!=null&&cfg.comisionVenta!==''?+cfg.comisionVenta:10;
 function sinComision(est,servicio){const e=cfg.estilistas.find(x=>x.nombre===est);const L=(e&&Array.isArray(e.sinComision))?e.sinComision:[];const sv=String(servicio||'').toLowerCase();return L.some(n=>{n=String(n).trim().toLowerCase();return n&&(sv===n||sv.startsWith(n+':'))})}
-const valLinea=l=>l&&l.paqueteId?(+l.paqueteVal||0):(+l.precio||0);
+const valLinea=l=>!l?0:l.comLis!=null?r2((+l.comLis||0)*100/LIS_PCT):l.paqueteId?(l.sinCom&&!esCC(l.servicio)?0:(+l.paqueteVal||0)):(+l.precio||0);
 /* Lisset (masajes y faciales): en paquetes gana el 60% de lo que se cobra (sin ITBMS) al venderlo; las sesiones del paquete no suman */
 const LIS_PCT=60,lisNom=()=>((cfg.estilistas||[]).find(e=>/^lis/i.test(e.nombre||''))||{}).nombre||'';
 const esPaqLis=l=>!!(l&&+l.paqueteSes>0&&!esCC(l.servicio)&&/masaj|facial|drenaj|maderoterap|reductor/i.test(String(l.servicio||'')+' '+String(l.area||'')));
@@ -4196,7 +4196,7 @@ function datosFicha(n){
   const {a,b,L,T,A,P}=qData,{pr}=resumenQ(L,T,A,P),p=pr.find(x=>x.estilista===n)||{n:0,bruto:0,ins:0,neto:0,com:comisionDe(n),pago:0,prop:0,sal:0,ext:0,total:0,adel:0,prod:0,alq:0,otros:0,neto2:0};
   const tk=Object.fromEntries(T.map(t=>[t.id,t])),lc=L.filter(l=>l.estilista===n&&tk[l.ticketId]&&tk[l.ticketId].estado==='cobrada');
   const dias=[];for(let d=new Date(a+'T12:00:00');ymd(d)<=b;d.setDate(d.getDate()+1)){const f=ymd(d),ls=lc.filter(l=>l.fecha===f),sv=ls.filter(l=>!l.venta),vt=ls.filter(l=>l.venta);
-    const serv=r2(sv.filter(l=>!l.paqueteSes).reduce((s,l)=>s+valLinea(l),0)),ded=r2(sv.reduce((s,l)=>s+(+l.insumosTotal||0)+(+l.canjeDesc||0),0)),prop=r2(T.filter(t=>t.estado==='cobrada'&&t.fecha===f).flatMap(t=>(t.propinas||[]).filter(x=>x.estilista===n)).reduce((s,x)=>s+(+x.monto||0),0));
+    const serv=r2(sv.filter(l=>!l.paqueteSes||l.comLis!=null).reduce((s,l)=>s+valLinea(l),0)),ded=r2(sv.reduce((s,l)=>s+(+l.insumosTotal||0)+(+l.canjeDesc||0),0)),prop=r2(T.filter(t=>t.estado==='cobrada'&&t.fecha===f).flatMap(t=>(t.propinas||[]).filter(x=>x.estilista===n)).reduce((s,x)=>s+(+x.monto||0),0));
     dias.push({f,serv,ded,tot:r2(serv-ded),com:sumCom(sv),prop,vta:sumCom(vt)})}
   const S=k=>r2(dias.reduce((s,d)=>s+d[k],0)),tot={serv:S('serv'),ded:S('ded'),tot:S('tot'),com:S('com'),prop:S('prop'),vta:S('vta')};
   const restas=[...A.filter(x=>x.estilista===n).map(x=>['Adelanto '+fechaCorta(x.fecha),+x.monto||0]),...(P||[]).filter(x=>x.estilista===n).map(x=>['Producto: '+x.producto+(x.de>1?` (${x.n}/${x.de})`:''),x.monto]),...(qData.D||[]).filter(x=>x.estilista===n).map(x=>[x.detalle||'Descuento',+x.monto||0]),...(p.alq?[['Alquiler',p.alq]]:[]),...(p.cafe?[['Cafetería',p.cafe]]:[])];
