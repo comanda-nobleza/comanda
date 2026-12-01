@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="8e9f003ac30e"</script>
-<script src="web.js?v=8e9f003ac30e"></script>
+<script>window.BUILD="115f16678e42"</script>
+<script src="web.js?v=115f16678e42"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2974,7 +2974,7 @@ function renderFx(){if(!fx)return;const it={key:'fx',tonos:fx.tonos},u=fx.ultima
   ${u?`<small class="ultima" style="background:var(--ok-soft);color:var(--ok);border-radius:8px;padding:8px 10px">Última fórmula (${fechaCorta(u.fecha)}, ${esc(u.estilista)}): <b>${esc(u.formula.tinte)}</b> con peróxido <b>${esc(u.formula.peroxido)} vol</b>${u.formula.mezcla?` · mezcla <b>${esc(u.formula.mezcla)}</b>`:''}</small>${u.formula.tonos?`<button type="button" class="btn" data-fxcopy>Repetir la fórmula anterior</button>`:''}`:fx.ultima===null?'<small class="muted">Primera fórmula de esta clienta.</small>':''}
   <span class="muted">Tintes usados</span>${fx.tonos.map((t,j)=>tonoHtml(it,t,j,fxTono(t))).join('')}
   <button type="button" class="btn small ghost" data-tono-add style="justify-self:start">+ Otro tono</button>
-  <span class="muted">Peróxido</span><div class="pick">${[5,10,20,30,40].map(v=>`<button type="button" data-fxpx="${v}" aria-pressed="${String(fx.px)===String(v)}">${v} vol</button>`).join('')}</div><span class="muted">Mezcla (tinte + peróxido)</span><div class="pick">${['1+1','1+1.5'].map(v=>`<button type="button" data-fxmz="${v}" aria-pressed="${fx.mz===v}">${v}</button>`).join('')}</div>
+  <span class="muted">Peróxido</span><div class="pick">${[5,10,20,30,40].map(v=>`<button type="button" data-fxpx="${v}" aria-pressed="${String(fx.px)===String(v)}">${v} vol</button>`).join('')}</div><span class="muted">Mezcla (tinte + peróxido)</span><div class="pick">${['1+1','1+1.5','1+2'].map(v=>`<button type="button" data-fxmz="${v}" aria-pressed="${fx.mz===v}">${v}</button>`).join('')}</div>
   ${fxProdHtml()}
   <div class="actions"><button type="button" class="btn ghost" data-fxclose>Cancelar</button><button type="button" class="btn primary" data-fxsave>${fx.needP?'Guardar fórmula y productos':'Guardar fórmula'}</button></div>`}
 async function abrirFx(id){const l=formPend.find(x=>x.id===id)||(await db.doc('lineas/'+id).get().then(d=>d.exists?{id,...d.data()}:null));if(!l)return toast('No encontré ese servicio.');subInv();
@@ -3005,7 +3005,7 @@ function fxInit(){const sh=$('#fxSheet');if(!sh||sh.dataset.ok)return;sh.dataset
       if(!ts.length)return toast('Elige el tinte.');
       const mal=ts.find(t=>!(t.pid||norm(t.n)));if(mal)return toast('Toca el tono (o quita esa fila).');
       const sg=ts.find(t=>!(+t.g>0));if(sg)return toast('Escribe los gramos de cada tinte.');
-      if(!fx.px)return toast('Elige el peróxido.');if(!fx.mz)return toast('Elige la mezcla: 1+1 o 1+1.5.');
+      if(!fx.px)return toast('Elige el peróxido.');if(!fx.mz)return toast('Elige la mezcla: 1+1, 1+1.5 o 1+2.');
       sv.disabled=true;const l=fx.l,quien=invQuien(),nota=`Fórmula · ${l.cliente} · ${l.estilista}`;
       try{const ya=await db.doc('lineas/'+l.id).get();if(ya.exists&&ya.data().formulaPend===false&&ya.data().formula){toast(`Esta fórmula ya la anotó ${(ya.data().formulaPor||{}).nombre||'otra persona'}. No se volvió a descontar del inventario.`);fx=null;sh.hidden=true;return}}catch(err){}
       const tonos=ts.map(t=>({numero:t.pid?invLabel(invById[t.pid]):norm(t.n),gramos:r2(t.g),...(t.pid?{invId:t.pid}:{fueraInv:true}),...(t.pid&&t.abrir?{abrio:true}:{}),...(t.pid&&t.term?{termino:true}:{})}));
