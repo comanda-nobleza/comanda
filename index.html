@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="3e775f7f7b2b"</script>
-<script src="web.js?v=3e775f7f7b2b"></script>
+<script>window.BUILD="1170147beea2"</script>
+<script src="web.js?v=1170147beea2"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -508,6 +508,7 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
   <!-- INICIO -->
   <section class="view inicio" id="v-inicio" hidden>
     <div class="yo" id="yoBox" hidden><small>Hola</small><b id="yoNom"></b><button class="btn primary" id="yoEntrar">Entrar</button><button class="btn ghost small" id="yoNo">No soy yo</button></div>
+    <div id="comLock" hidden style="display:grid;gap:14px;justify-items:center;text-align:center;padding:30px 0"></div>
     <div id="todos">
     <div id="profBlk" style="display:grid;gap:22px"><div><h2 id="profTit">¿Quién eres?</h2><small>Toca tu nombre. El teléfono lo recordará.</small></div>
     <div class="names" id="nombres"></div></div>
@@ -1464,7 +1465,7 @@ document.addEventListener('click',async e=>{if(!duena||!db)return;const gp=e.tar
 function comercialesL(){return (Array.isArray(cfg.comerciales)&&cfg.comerciales.length?cfg.comerciales:[{nombre:'Mailenys Díaz',pin:''}]).map(c=>({...c,codigo:c.codigo||(/^mailenys/i.test(c.nombre)?'MAI10':'')}))}
 const comPorCodigo=k=>{k=String(k||'').trim().toUpperCase();return k?comercialesL().find(c=>String(c.codigo||'').toUpperCase()===k)||null:null};
 function entrarCom(n){const c=comercialesL().find(x=>x.nombre===n),pin=c&&String(c.pin||'').trim();if(PRAC){setModo('com',n);return}if(!pin){toast('Pide a gerencia tu PIN de ejecutiva comercial.');return}
-  if(store.get('pin:'+n)===pin){setModo('com',n);return}pinPedir(n,pin,()=>{store.set('pin:'+n,pin);setModo('com',n)})}
+  const lk=()=>{if(store.get('disp')!=='caja')store.set('dispCom',n)};if(store.get('pin:'+n)===pin){lk();setModo('com',n);return}pinPedir(n,pin,()=>{store.set('pin:'+n,pin);lk();setModo('com',n)})}
 let SOL_MIAS=[],SOL_PEND=[],unsubSol=null,comSub='disp',comArea='',comSlot=null;
 function subSolMias(){if(unsubSol){unsubSol();unsubSol=null}SOL_MIAS=[];if(!db||modo!=='com')return;unsubSol=db.collection('solicitudes').where('comercial','==',soy).onSnapshot(s=>{SOL_MIAS=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));renderCom()},()=>{})}
 function subSolPend(){if(unsubSol){unsubSol();unsubSol=null}SOL_PEND=[];if(!db||modo!=='caja')return;unsubSol=db.collection('solicitudes').where('estado','==','pendiente').onSnapshot(s=>{SOL_PEND=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.fecha+a.inicio).localeCompare(b.fecha+b.inicio));try{renderSoon()}catch(e){}},()=>{})}
@@ -1524,6 +1525,9 @@ document.addEventListener('click',async e=>{if(!e.target.closest('#ajComOk')||!d
   const prev=Object.fromEntries(comercialesL().map(c=>[c.nombre,c]));const out=L.map(c=>({...(prev[c.nombre]||{}),...c}));
   try{await db.doc('config/main').update({comerciales:out});cfg.comerciales=out;toast('Ejecutivos guardados.')}catch(x){toast('No se pudo guardar ('+(x.code||'error')+').')}});
 function renderInicio(){
+  {const dcn=store.get('dispCom'),cl=$('#comLock'),ok=dcn&&comercialesL().some(c=>c.nombre===dcn&&!c.inactivo);cl.hidden=!ok;cl.style.display=ok?'grid':'none';
+   if(ok){$('#yoBox').hidden=true;$('#yoBox').style.display='none';$('#todos').hidden=true;$('#todos').style.display='none';
+     cl.innerHTML=`<small>Ejecutivo comercial</small><h2 style="margin:0">${esc(primerNombre(dcn))}</h2><button class="btn primary" data-com-ent="${esc(dcn)}" style="min-width:200px">Entrar</button><button type="button" class="btn ghost small" data-com-unlock>Este teléfono no es de ${esc(primerNombre(dcn))} (gerencia)</button>`;return}}
   const conYo=!!yo&&(!cfgLoaded||todos().some(e=>e.nombre===yo));
   $('#yoBox').hidden=!conYo;$('#todos').hidden=conYo;if(conYo)$('#yoNom').textContent=yo;
   $('#todos').style.display=conYo?'none':'grid';$('#todos').style.gap='22px';
@@ -1534,6 +1538,8 @@ function renderInicio(){
 }
 $('#nombres').addEventListener('click',e=>{const ce=e.target.closest('[data-com-ent]');if(ce){entrarCom(ce.dataset.comEnt);return}const v=e.target.closest('[data-alq-ver]');if(v){verAlq=v.dataset.alqVer==='0'?false:v.dataset.alqVer;renderInicio();return}const b=e.target.closest('[data-nombre]');if(b){entrarEst(b.dataset.nombre,true)}});
 $('#yoEntrar').onclick=()=>entrarEst(yo,false);
+$('#comLock').addEventListener('click',e=>{const ce=e.target.closest('[data-com-ent]');if(ce){entrarCom(ce.dataset.comEnt);return}
+  if(e.target.closest('[data-com-unlock]')){const pd=String(cfg.pinDuenas||'').trim(),ok=()=>{store.set('dispCom',null);try{localStorage.removeItem('dispCom')}catch(x){}renderInicio();toast('Teléfono liberado.')};if(!pd)ok();else pinPedir('Gerencia',pd,ok)}});
 function pinDe(n){const e=cfg.estilistas.find(x=>x.nombre===n);return e&&String(e.pin||'').trim()}
 function entrarEst(n,recordar){const pin=pinDe(n),caja=store.get('disp')==='caja';
   const ok=()=>{if(recordar&&!caja){yo=n;store.set('yo',yo)}setModo('est',n)};
