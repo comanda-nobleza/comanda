@@ -4154,6 +4154,31 @@ function datosFicha(n){
   const restas=[...A.filter(x=>x.estilista===n).map(x=>['Adelanto '+fechaCorta(x.fecha),+x.monto||0]),...(P||[]).filter(x=>x.estilista===n).map(x=>['Producto: '+x.producto+(x.de>1?` (${x.n}/${x.de})`:''),x.monto]),...(qData.D||[]).filter(x=>x.estilista===n).map(x=>[x.detalle||'Descuento',+x.monto||0]),...(p.alq?[['Alquiler',p.alq]]:[]),...(p.cafe?[['Cafetería',p.cafe]]:[])];
   const e=cfg.estilistas.find(x=>x.nombre===n)||{};
   return {a,b,p,dias,tot,restas,cargo:esRecep(n)?'Recepción':esLimp(n)?'Limpieza':(e.area||'').split(',')[0].trim()||'Profesional'}}
+/* personal solo con salario (aseo, recepción o sin servicios en la quincena): comprobante simple, sin comisiones */
+const soloSalario=(n,F)=>esLimp(n)||esRecep(n)||!F.dias.some(d=>(+d.serv||0)||(+d.prop||0)||(+d.vta||0));
+function salDetalle(n,a,b){const tot=dd2(a,b),ing=ingresoDe(n),ini=ing&&ing>a?ing:a,van=Math.max(0,dd2(ini,b)),vd=vacDiasEn(n,ini,b),tr=van-vd;
+  return (ini>a?`Desde el ${fechaCorta(ini).replace(/^[^,]+, /,'')} · `:'')+(vd?`${tr} día${tr===1?'':'s'} (${vd} de vacaciones, pagadas aparte)`:ini>a?`${van} de ${tot} días`:'Quincena completa')}
+async function fichaPdfSimple(n,F){const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'}),W=612,H=792,{p}=F,M=v=>'$'+(+v||0).toFixed(2),G=[212,175,55],NE=[12,12,12];
+  doc.setFillColor(...NE);doc.rect(0,0,W,H,'F');doc.setDrawColor(...G);doc.setLineWidth(.8);doc.rect(22,22,W-44,H-44,'S');
+  doc.setTextColor(...G);doc.setFont('times','bold');doc.setFontSize(36);doc.text('Nobleza',W/2,80,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('B E A U T Y   R O O M',W/2,96,{align:'center'});
+  doc.setFontSize(10);doc.text('C O M P R O B A N T E   D E   P A G O',W/2,130,{align:'center'});
+  doc.setFont('times','bolditalic');doc.setFontSize(30);doc.text('Quincena',W/2,166,{align:'center'});
+  doc.setTextColor(255);doc.setFont('times','normal');doc.setFontSize(20);doc.text(n,W/2,198,{align:'center'});
+  doc.setTextColor(...G);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(((F.cargo==='Profesional'?'Personal del salón':F.cargo)+'   ·   '+cuandoTxt(F.a,F.b)).toUpperCase(),W/2,218,{align:'center'});
+  const sm=salarioSolo(n,F.a),body=[];if(sm)body.push(['Salario mensual','',M(sm)]);
+  if(p.sal)body.push(['Salario de la quincena',salDetalle(n,F.a,F.b),M(p.sal)]);
+  (p.ferL||[]).forEach(x=>body.push(['Feriado '+fechaCorta(x.fecha).replace(/^[^,]+, /,'')+' · extra 150%',(x.detalle||'').replace(/^Recargo feriado [^(]*\(|\)$/g,''),M(+x.monto||0)]));
+  const exO=r2(p.ext-(p.fer||0));if(exO)body.push(['Horas extras','',M(exO)]);if(F.tot.prop)body.push(['Propinas','',M(F.tot.prop)]);
+  F.restas.forEach(r=>body.push([r[0],'Se descuenta','-'+M(r[1])]));
+  doc.autoTable({startY:240,margin:{left:56,right:56},theme:'plain',head:[['CONCEPTO','DETALLE','MONTO']],body,foot:[['TOTAL A PAGAR','',M(p.neto2)]],
+    styles:{fontSize:10,cellPadding:7,textColor:235,fillColor:[22,20,14],lineColor:[70,60,30],lineWidth:{bottom:.5}},
+    headStyles:{fillColor:G,textColor:20,fontStyle:'bold',fontSize:8.5},footStyles:{fillColor:G,textColor:10,fontStyle:'bold',fontSize:13},
+    columnStyles:{0:{cellWidth:170},1:{halign:'right'},2:{halign:'right',cellWidth:90}}});
+  let y=Math.min(doc.lastAutoTable.finalY+90,H-90);doc.setDrawColor(...G);doc.line(70,y,250,y);doc.line(W-250,y,W-70,y);
+  doc.setFontSize(8);doc.setTextColor(...G);doc.text('NOBLEZA BEAUTY ROOM',160,y+14,{align:'center'});doc.text(n.toUpperCase(),W-160,y+14,{align:'center'});
+  doc.setFontSize(7.5);doc.setTextColor(150);doc.text(`Emitido el ${fechaCorta(hoy())} · ${SALON}`,W/2,H-36,{align:'center'});
+  await dl.save({filename:`Comprobante ${n} ${cuandoTxt(F.a,F.b)}.pdf`,data:doc.output('blob')});toast('PDF listo. En el iPhone, elige WhatsApp en el menú de compartir.')}
 function cuandoTxt(a,b){const d1=+a.slice(8),d2=+b.slice(8),m=MESES[+b.slice(5,7)-1];return `${d1} al ${d2} de ${m} de ${b.slice(0,4)}`}
 async function fichaPdf(n){
   if(!dl){toast('La descarga no está disponible en esta vista.');return}
@@ -4163,6 +4188,7 @@ async function fichaPdf(n){
     await cargarJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
     const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'}),W=612,H=792;
     const F=datosFicha(n),{p}=F,M=v=>'$'+(+v||0).toFixed(2),G=[212,175,55],NE=[12,12,12],CR=[245,238,220];
+    if(soloSalario(n,F)){await fichaPdfSimple(n,F);return}
     doc.setFillColor(...NE);doc.rect(0,0,W,H,'F');
     doc.setTextColor(...G);doc.setFont('times','bold');doc.setFontSize(34);doc.text('Nobleza',W/2,58,{align:'center'});
     doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text('B E A U T Y   R O O M',W/2,72,{align:'center'});
@@ -4197,8 +4223,8 @@ async function fichaPdf(n){
 }
 function fichaWa(n){
   const F=datosFicha(n),{p}=F,e=cfg.estilistas.find(x=>x.nombre===n)||{},tel=e.whatsapp||(perfiles[n]||{}).whatsapp||'';
-  const L=[`Hola ${n} 👋`,`Tu ficha de pago del *${cuandoTxt(F.a,F.b)}*:`,'',`• Comisión ${p.com}%: ${money(F.tot.com)}`];
-  if(F.tot.prop)L.push(`• Propinas: ${money(F.tot.prop)}`);if(F.tot.vta)L.push(`• Comisión venta de productos: ${money(F.tot.vta)}`);if(p.sal)L.push(`• Fijo y bono: ${money(p.sal)}${p.vacD?` (sin ${p.vacD} días de vacaciones, pagados aparte)`:''}`);(p.ferL||[]).forEach(x=>L.push(`• ${x.detalle||'Recargo feriado'}: ${money(+x.monto||0)}`));if(r2(p.ext-(p.fer||0)))L.push(`• Horas extras y domingos: ${money(r2(p.ext-(p.fer||0)))}`);
+  const L=[`Hola ${n} 👋`,`Tu ficha de pago del *${cuandoTxt(F.a,F.b)}*:`,'',...(soloSalario(n,F)?[]:[`• Comisión ${p.com}%: ${money(F.tot.com)}`])];
+  if(F.tot.prop)L.push(`• Propinas: ${money(F.tot.prop)}`);if(F.tot.vta)L.push(`• Comisión venta de productos: ${money(F.tot.vta)}`);if(p.sal)L.push(`• ${soloSalario(n,F)?'Salario de la quincena':'Fijo y bono'}: ${money(p.sal)}${p.vacD?` (sin ${p.vacD} días de vacaciones, pagados aparte)`:''}`);(p.ferL||[]).forEach(x=>L.push(`• ${x.detalle||'Recargo feriado'}: ${money(+x.monto||0)}`));if(r2(p.ext-(p.fer||0)))L.push(`• Horas extras y domingos: ${money(r2(p.ext-(p.fer||0)))}`);
   F.restas.forEach(r=>L.push(`• ${r[0]}: −${money(r[1])}`));
   L.push('',`💰 *Total a pagar: ${money(p.neto2)}*`,'','Te envío el detalle en PDF. Cualquier duda, nos avisas. ¡Gracias por tu trabajo! ✨');
   const l=waLink(tel,L.join('\n'))||('https://wa.me/?text='+encodeURIComponent(L.join('\n')));
