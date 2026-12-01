@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="737a1bcfc51f"</script>
-<script src="web.js?v=737a1bcfc51f"></script>
+<script>window.BUILD="84fb8ad26465"</script>
+<script src="web.js?v=84fb8ad26465"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2907,7 +2907,7 @@ async function renderMias(){
   const salP=!salarioMes(soy)?0:per==='dia'?((!ingresoDe(soy)||a>=ingresoDe(soy))&&!vacDiasEn(soy,a,a)?salDiaFijo(soy,a):0):per==='quincena'?salQ(soy,a,b):r2(salQ(soy,a,a.slice(0,8)+'15')+salQ(soy,a.slice(0,8)+'16',b));
   if(!L.length&&!props&&!entregados&&!cuotasEn(misPed,a,b,soy).length&&!salP){$('#miasOut').innerHTML=`<div class="empty">${salarioMes(soy)&&ingresoDe(soy)>b?`Empiezas el ${fechaCorta(ingresoDe(soy))}. Desde ese día verás aquí tu fijo.`:'No tienes servicios en este periodo.'}</div>${perOff===0?alqCard()+extCard()+(salarioMes(soy)?vacCard():''):''}${accRow([{k:'adel',ic:'💵',lbl:'Pedir adelanto',html:card,est:misAdel.some(x=>x.estado==='pendiente')?'Esperando aprobación':''},{k:'ped',ic:'📦',lbl:'Pedir producto',html:perOff===0?pedCard():'',est:misPed.some(p=>p.estado==='pendiente')?'Pedido en espera':''}])}`;return}
   const Pc=cuotasEn(misPed,a,b,soy),prodD=r2(Pc.reduce((s,c)=>s+c.monto,0));
-  const extP=r2(misExt.filter(x=>x.fecha>=a&&x.fecha<=b&&(!x.estado||x.estado==='aprobado')).reduce((s,x)=>s+(+x.monto||0),0)+extraFijaEn(soy,a,b).monto);
+  const extP=r2(misExt.filter(x=>x.fecha>=a&&x.fecha<=b&&(!x.estado||x.estado==='aprobado')).reduce((s,x)=>s+(+x.monto||0),0)+extraFijaEn(soy,a,b).monto),ferM=misExt.filter(x=>x.tipo==='feriado'&&x.fecha>=a&&x.fecha<=b&&(!x.estado||x.estado==='aprobado'));
   const descP=per==='dia'?0:r2(misDesc.filter(x=>x.fecha>=a&&x.fecha<=b).reduce((s,x)=>s+(+x.monto||0),0));
   const cafeP=per==='quincena'?cafeQ(soy):per==='mes'?r2(cafeQ(soy)*2):0;
   const total=r2(pago+salP+extP+props-entregados-prodD-descP-cafeP);
@@ -2928,7 +2928,7 @@ async function renderMias(){
     ${vent.length?`<dt>Comisión por ventas (${pctVenta()}%)</dt><dd>${money(pagoV)}</dd>`:''}
     <dt>Propinas</dt><dd>${money(props)}</dd>
     ${entregados?`<dt>Adelantos recibidos</dt><dd class="neg">−${money(entregados)}</dd>`:''}
-    ${salP?`<dt>Fijo</dt><dd>${money(salP)}</dd>`:''}${extP?`<dt>Horas extras y domingos</dt><dd>${money(extP)}</dd>`:''}${cafeP?`<dt>Cafetería</dt><dd class="neg">−${money(cafeP)}</dd>`:''}${descP?`<dt>Otros descuentos</dt><dd class="neg">−${money(descP)}</dd>`:''}
+    ${salP?`<dt>Fijo</dt><dd>${money(salP)}</dd>`:''}${ferM.map(x=>`<dt>${esc(x.detalle||'Recargo feriado')}</dt><dd>${money(+x.monto||0)}</dd>`).join('')}${r2(extP-ferM.reduce((s,x)=>s+(+x.monto||0),0))?`<dt>Horas extras y domingos</dt><dd>${money(r2(extP-ferM.reduce((s,x)=>s+(+x.monto||0),0)))}</dd>`:''}${cafeP?`<dt>Cafetería</dt><dd class="neg">−${money(cafeP)}</dd>`:''}${descP?`<dt>Otros descuentos</dt><dd class="neg">−${money(descP)}</dd>`:''}
     ${prodD?`<dt>Productos (${Pc.map(c=>esc(c.producto)+(c.de>1?` cuota ${c.n}/${c.de}`:'')).join(', ')})</dt><dd class="neg">−${money(prodD)}</dd>`:''}
     <div class="sep"></div>
     <dt><b>Total a recibir</b></dt><dd class="big">${money(total)}</dd>
@@ -4146,7 +4146,7 @@ function resumenQ(L,T,A,P){A=A||[];P=P||[];const E=((qData&&qData.E)||[]).filter
   Object.keys(props).forEach(e=>{if(!pr.find(p=>p.estilista===e))pr.push({estilista:e,n:0,bruto:0,ins:0,neto:0,com:comisionDe(e),pago:0})});
   [...A,...P,...E,...((qData&&qData.D)||[])].forEach(x=>{if(!pr.find(p=>p.estilista===x.estilista))pr.push({estilista:x.estilista,n:0,bruto:0,ins:0,neto:0,com:comisionDe(x.estilista),pago:0})});
   cfg.estilistas.filter(e=>(salarioMes(e.nombre)||e.extraFija||cafeQ(e.nombre))&&!esInq(e.nombre)&&!pr.find(p=>p.estilista===e.nombre)).forEach(e=>pr.push({estilista:e.nombre,n:0,bruto:0,ins:0,neto:0,com:comisionDe(e.nombre),pago:0}));
-  pr.forEach(p=>{p.prop=r2(props[p.estilista]||0);p.sal=qData?salQ(p.estilista,qData.a,qData.b):r2(salarioMes(p.estilista,hoy())/2);p.vacD=qData?vacDiasEn(p.estilista,qData.a,qData.b):0;p.fx=qData?extraFijaEn(p.estilista,qData.a,qData.b):{horas:0,monto:0};p.ext=r2(E.filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0)+p.fx.monto);p.total=r2(p.pago+p.prop+p.sal+p.ext);p.adel=r2(A.filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0));p.prod=r2(P.filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0));p.alq=r2(((qData&&qData.AL)||[]).filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0));p.otros=r2(((qData&&qData.D)||[]).filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0));p.cafe=cafeQ(p.estilista);p.neto2=r2(p.total-p.adel-p.prod-p.alq-p.otros-p.cafe)});
+  pr.forEach(p=>{p.prop=r2(props[p.estilista]||0);p.sal=qData?salQ(p.estilista,qData.a,qData.b):r2(salarioMes(p.estilista,hoy())/2);p.vacD=qData?vacDiasEn(p.estilista,qData.a,qData.b):0;p.fx=qData?extraFijaEn(p.estilista,qData.a,qData.b):{horas:0,monto:0};p.ext=r2(E.filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0)+p.fx.monto);p.ferL=E.filter(x=>x.estilista===p.estilista&&x.tipo==='feriado');p.fer=r2(p.ferL.reduce((s,x)=>s+(+x.monto||0),0));p.total=r2(p.pago+p.prop+p.sal+p.ext);p.adel=r2(A.filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0));p.prod=r2(P.filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0));p.alq=r2(((qData&&qData.AL)||[]).filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0));p.otros=r2(((qData&&qData.D)||[]).filter(x=>x.estilista===p.estilista).reduce((s,x)=>s+(+x.monto||0),0));p.cafe=cafeQ(p.estilista);p.neto2=r2(p.total-p.adel-p.prod-p.alq-p.otros-p.cafe)});
   for(let i=pr.length-1;i>=0;i--)if(esInq(pr[i].estilista))pr.splice(i,1);
   pr.sort((x,y)=>x.estilista.localeCompare(y.estilista));
   return {pr,pend};
@@ -4199,13 +4199,13 @@ async function fichaPdf(n){
     const panel=(x,tit)=>{doc.setDrawColor(...G);doc.roundedRect(x,y,bw,bh,4,4,'S');doc.setTextColor(...G);doc.setFont('times','bold');doc.setFontSize(11);doc.text(tit,x+bw/2,y+16,{align:'center'})};
     const fila=(x,i,l,v,col)=>{doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...(col||[235,235,235]));doc.text(l,x+8,y+34+i*13);doc.text(v,x+bw-8,y+34+i*13,{align:'right'})};
     panel(40,'RESUMEN GENERAL');const rg=[['Total de servicios',M(F.tot.serv)],['Deducciones',M(F.tot.ded)],['Total neto',M(F.tot.tot)],[`Comisión ${p.com}%`,M(F.tot.com)],['Propina',M(F.tot.prop)],['Comisión venta producto',M(F.tot.vta)]];
-    if(p.sal)rg.push([p.vacD?`Fijo (sin ${p.vacD} d vacaciones)`:'Salario fijo y bono',M(p.sal)]);if(p.ext)rg.push(['Horas extras y domingos',M(p.ext)]);rg.forEach((r,i)=>fila(40,i,r[0],r[1]));
+    if(p.sal)rg.push([p.vacD?`Fijo (sin ${p.vacD} d vacaciones)`:'Salario fijo y bono',M(p.sal)]);(p.ferL||[]).forEach(x=>rg.push(['Feriado '+fechaCorta(x.fecha).replace(/^[^,]+, /,'')+' (150%)',M(+x.monto||0)]));if(r2(p.ext-(p.fer||0)))rg.push(['Horas extras y domingos',M(r2(p.ext-(p.fer||0)))]);rg.forEach((r,i)=>fila(40,i,r[0],r[1]));
     const x2=40+bw+10;panel(x2,'AJUSTES ADICIONALES');doc.setTextColor(230,80,80);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('RESTAS',x2+bw/2,y+30,{align:'center'});
     const rs=F.restas;if(rs.length)rs.slice(0,7).forEach((r,i)=>fila(x2,i+0.6,r[0].length>24?r[0].slice(0,23)+'…':r[0],'-'+M(r[1])));else fila(x2,1,'No aplica.','');
     const totR=r2(rs.reduce((s,r)=>s+r[1],0));doc.setDrawColor(...G);doc.line(x2+8,y+bh-24,x2+bw-8,y+bh-24);fila(x2,(bh-58)/13+1.2,'Total restas',M(totR));
     const x3=x2+bw+10;doc.setFillColor(28,24,12);doc.roundedRect(x3,y,bw,bh,4,4,'FD');doc.setTextColor(...G);doc.setFont('times','bold');doc.setFontSize(11);doc.text('TOTAL A PAGAR',x3+bw/2,y+16,{align:'center'});
     doc.setFontSize(24);doc.setTextColor(255);doc.text(M(p.neto2),x3+bw/2,y+44,{align:'center'});
-    const tp=[[`Comisión ${p.com}%`,M(F.tot.com)],['+ Propina',M(F.tot.prop)],['+ Comisión venta producto',M(F.tot.vta)]];if(p.sal)tp.push(['+ Fijo y bono',M(p.sal)]);if(p.ext)tp.push(['+ Horas extras',M(p.ext)]);tp.push(['- Restas',M(totR)]);
+    const tp=[[`Comisión ${p.com}%`,M(F.tot.com)],['+ Propina',M(F.tot.prop)],['+ Comisión venta producto',M(F.tot.vta)]];if(p.sal)tp.push(['+ Fijo y bono',M(p.sal)]);(p.ferL||[]).forEach(x=>tp.push(['+ Feriado '+fechaCorta(x.fecha).replace(/^[^,]+, /,''),M(+x.monto||0)]));if(r2(p.ext-(p.fer||0)))tp.push(['+ Horas extras',M(r2(p.ext-(p.fer||0)))]);tp.push(['- Restas',M(totR)]);
     tp.forEach((r,i)=>fila(x3,i+2,r[0],r[1]));
     doc.setFontSize(7.5);doc.setTextColor(150);doc.setFont('helvetica','normal');doc.text(`Generado el ${fechaCorta(hoy())} · ${SALON} · Control interno`,W/2,H-24,{align:'center'});
     await dl.save({filename:`Ficha ${n} ${cuandoTxt(F.a,F.b)}.pdf`,data:doc.output('blob')});toast('PDF listo. En el iPhone, elige WhatsApp en el menú de compartir.');
@@ -4215,7 +4215,7 @@ async function fichaPdf(n){
 function fichaWa(n){
   const F=datosFicha(n),{p}=F,e=cfg.estilistas.find(x=>x.nombre===n)||{},tel=e.whatsapp||(perfiles[n]||{}).whatsapp||'';
   const L=[`Hola ${n} 👋`,`Tu ficha de pago del *${cuandoTxt(F.a,F.b)}*:`,'',`• Comisión ${p.com}%: ${money(F.tot.com)}`];
-  if(F.tot.prop)L.push(`• Propinas: ${money(F.tot.prop)}`);if(F.tot.vta)L.push(`• Comisión venta de productos: ${money(F.tot.vta)}`);if(p.sal)L.push(`• Fijo y bono: ${money(p.sal)}${p.vacD?` (sin ${p.vacD} días de vacaciones, pagados aparte)`:''}`);if(p.ext)L.push(`• Horas extras y domingos: ${money(p.ext)}`);
+  if(F.tot.prop)L.push(`• Propinas: ${money(F.tot.prop)}`);if(F.tot.vta)L.push(`• Comisión venta de productos: ${money(F.tot.vta)}`);if(p.sal)L.push(`• Fijo y bono: ${money(p.sal)}${p.vacD?` (sin ${p.vacD} días de vacaciones, pagados aparte)`:''}`);(p.ferL||[]).forEach(x=>L.push(`• ${x.detalle||'Recargo feriado'}: ${money(+x.monto||0)}`));if(r2(p.ext-(p.fer||0)))L.push(`• Horas extras y domingos: ${money(r2(p.ext-(p.fer||0)))}`);
   F.restas.forEach(r=>L.push(`• ${r[0]}: −${money(r[1])}`));
   L.push('',`💰 *Total a pagar: ${money(p.neto2)}*`,'','Te envío el detalle en PDF. Cualquier duda, nos avisas. ¡Gracias por tu trabajo! ✨');
   const l=waLink(tel,L.join('\n'))||('https://wa.me/?text='+encodeURIComponent(L.join('\n')));
@@ -4247,7 +4247,7 @@ function fichaHtml(n){
     <dt>Comisión (servicios ${p.com}%${lc.some(l=>l.venta)?` · ventas ${pctVenta()}%`:''})</dt><dd>${money(p.pago)}</dd>
     ${salarioSolo(n,qData?qData.a:hoy())?`<dt>Salario fijo (quincena)</dt><dd>${money(salarioSolo(n,qData?qData.a:hoy())/2)}</dd>`:''}
     ${fijaMes(n)?`<dt>Bono (quincena)</dt><dd>${money(fijaMes(n)/2)}</dd>`:''}
-    ${p.ext?`<dt>Horas extras</dt><dd>${money(p.ext)}</dd>`:''}
+    ${(p.ferL||[]).map(x=>`<dt>${esc(x.detalle||'Recargo feriado')}</dt><dd>${money(+x.monto||0)}</dd>`).join('')}${r2(p.ext-(p.fer||0))?`<dt>Horas extras</dt><dd>${money(r2(p.ext-(p.fer||0)))}</dd>`:''}
     <dt>Propinas</dt><dd>${money(p.prop)}</dd>
     <dt>Adelantos</dt><dd class="neg">${p.adel?'−'+money(p.adel):money(0)}</dd>
     <dt>Productos</dt><dd class="neg">${p.prod?'−'+money(p.prod):money(0)}</dd>
