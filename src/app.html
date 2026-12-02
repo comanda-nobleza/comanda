@@ -4194,9 +4194,45 @@ function datosFicha(n){
   const e=cfg.estilistas.find(x=>x.nombre===n)||{};
   return {a,b,p,dias,tot,restas,cargo:esRecep(n)?'Recepción':esLimp(n)?'Limpieza':(e.area||'').split(',')[0].trim()||'Profesional'}}
 /* personal solo con salario (aseo, recepción o sin servicios en la quincena): comprobante simple, sin comisiones */
-const soloSalario=(n,F)=>esLimp(n)||esRecep(n)||!F.dias.some(d=>(+d.serv||0)||(+d.prop||0)||(+d.vta||0));
+const soloSalario=(n,F)=>!esInq(n)&&(esLimp(n)||esRecep(n)||!F.dias.some(d=>(+d.serv||0)||(+d.prop||0)||(+d.vta||0)));
 function salDetalle(n,a,b){const tot=dd2(a,b),ing=ingresoDe(n),ini=ing&&ing>a?ing:a,van=Math.max(0,dd2(ini,b)),vd=vacDiasEn(n,ini,b),tr=van-vd;
   return (ini>a?`Desde el ${fechaCorta(ini).replace(/^[^,]+, /,'')} · `:'')+(vd?`${tr} día${tr===1?'':'s'} (${vd} de vacaciones, pagadas aparte)`:ini>a?`${van} de ${tot} días`:'Quincena completa')}
+/* reporte mensual de la cuota de silla de una independiente: servicios del mes anterior que se descuentan */
+async function alqReportePdf(n,mes,yaCargado){const Mx=t=>t.charAt(0).toUpperCase()+t.slice(1);const e=cfg.estilistas.find(x=>x.nombre===n);if(!e||!db)return;if(!dl){toast('La descarga no está disponible en esta vista.');return}
+  const btn=$('#qAlqPdf');if(btn){btn.disabled=true;btn.textContent='Preparando…'}
+  try{if(!yaCargado){await cargarJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');await cargarJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js')}
+    const pm=mesAnt(mes),[a,b]=rangoMesDe(pm),[a2,b2]=rangoMesDe(mes),m=s=>s.docs.map(d=>({id:d.id,...d.data()}));
+    const [ls,ts,ps,aq]=await Promise.all([db.collection('lineas').where('fecha','>=',a).where('fecha','<=',b).limit(2000).get(),db.collection('tickets').where('fecha','>=',a).where('fecha','<=',b).limit(2000).get(),db.collection('pedidos').where('estado','==','entregado').limit(1000).get(),db.collection('alquileres').where('mes','==',mes).get()]);
+    const L=m(ls),T=m(ts),P=m(ps),AQ=m(aq),q=liqCalc(e,mes,L,T,P),sd=alqSaldo(e,mes,AQ,q),tk=Object.fromEntries(T.map(t=>[t.id,t]));
+    const lin=L.filter(l=>l.estilista===n&&tk[l.ticketId]&&tk[l.ticketId].estado==='cobrada').sort((x,y)=>(x.fecha+(x.creado||'')).localeCompare(y.fecha+(y.creado||''))),visto=new Set(),M=v=>'$'+(+v||0).toFixed(2),pct=comisionDe(n),nm1=primerNombre(n);
+    const rows=lin.map(l=>{const v=valLinea(l),c=comLinea(l);let pr=0;if(!visto.has(l.ticketId)){visto.add(l.ticketId);pr=r2(((tk[l.ticketId].propinas)||[]).filter(p=>p.estilista===n).reduce((s,p)=>s+(+p.monto||0),0))}
+      return [l.fecha.slice(8,10)+'/'+l.fecha.slice(5,7)+'/'+l.fecha.slice(0,4),String(l.servicio||'').split(' · ')[0],M(v),M(c),M(r2(v-c)),pr?M(pr):'—']});
+    const tV=r2(lin.reduce((s,l)=>s+valLinea(l),0)),tC=r2(lin.reduce((s,l)=>s+comLinea(l),0));
+    const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'}),W=612,H=792,G=[212,175,55],NE=[14,12,9];
+    const fondo=()=>{doc.setFillColor(...NE);doc.rect(0,0,W,H,'F');doc.setDrawColor(...G);doc.setLineWidth(.7);doc.roundedRect(20,20,W-40,H-40,10,10,'S')};fondo();
+    doc.setTextColor(...G);doc.setFont('times','bold');doc.setFontSize(32);doc.text('Nobleza',W/2,70,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('B E A U T Y   R O O M',W/2,84,{align:'center'});
+    doc.setDrawColor(...G);doc.line(130,100,W/2-14,100);doc.line(W/2+14,100,W-130,100);doc.setFillColor(...G);doc.rect(W/2-4,96,8,8,'F');
+    doc.setTextColor(245,238,220);doc.setFont('times','bolditalic');doc.setFontSize(24);doc.text(`Alquiler de silla · Mes de ${Mx(MESES[+mes.slice(5,7)-1])}`,W/2,134,{align:'center'});
+    doc.setTextColor(...G);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text((nm1+'  ·  '+(e.area||'Independiente')).toUpperCase(),W/2,154,{align:'center',charSpace:2});
+    const pill=(x,w,lab,val)=>{doc.setDrawColor(...G);doc.roundedRect(x,166,w,24,12,12,'S');doc.setFontSize(8);doc.setTextColor(...G);doc.text(lab,x+14,181);doc.setFontSize(10);doc.setTextColor(245,238,220);doc.text(val,x+14+doc.getTextWidth(lab)*1.25+6,181)};
+    pill(46,250,'SERVICIOS',`${Mx(MESES[+pm.slice(5,7)-1])} ${pm.slice(0,4)}`);pill(W-296,250,'PERÍODO',`1 al ${+b2.slice(8,10)} de ${MESES[+mes.slice(5,7)-1].toLowerCase()} ${mes.slice(0,4)}`);
+    doc.autoTable({startY:204,margin:{left:46,right:46,top:40},theme:'plain',head:[['Fecha','Servicio','Precio',`${nm1} ${pct}%`,`Nobleza ${100-pct}%`,'Propina']],body:rows.length?rows:[['','Sin servicios cobrados en '+MESES[+pm.slice(5,7)-1].toLowerCase(),'','','','']],
+      foot:[['TOTAL','',M(tV),M(tC),M(r2(tV-tC)),M(q.props)]],willDrawPage:d=>{if(d.pageNumber>1)fondo()},
+      styles:{fontSize:9,textColor:[235,228,210],cellPadding:5,fillColor:false},alternateRowStyles:{fillColor:[24,21,16]},headStyles:{fillColor:G,textColor:[20,16,8],fontStyle:'bold'},footStyles:{textColor:G,fontStyle:'bold',fontSize:10.5},
+      columnStyles:{0:{cellWidth:64},2:{halign:'right'},3:{halign:'right',fontStyle:'bold'},4:{halign:'right',textColor:[170,160,140]},5:{halign:'right'}}});
+    let y=doc.lastAutoTable.finalY+18;if(y>H-250){doc.addPage();fondo();y=60}
+    const caja=(x,tit,items,tot)=>{doc.setDrawColor(...G);doc.roundedRect(x,y,250,30+items.length*17+30,10,10,'S');doc.setFont('times','bolditalic');doc.setFontSize(13);doc.setTextColor(...G);doc.text(tit,x+14,y+22);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(235,228,210);
+      items.forEach((it,i)=>{doc.text(it[0],x+14,y+42+i*17);doc.text(it[1],x+236,y+42+i*17,{align:'right'})});const yy=y+42+items.length*17+4;doc.setDrawColor(90,80,50);doc.line(x+14,yy-10,x+236,yy-10);doc.setFont('helvetica','bold');doc.text('Total',x+14,yy+6);doc.setFontSize(13);doc.setTextColor(...G);doc.text(tot,x+236,yy+6,{align:'right'});doc.setFont('helvetica','normal')};
+    const fav=[[`Comisión ${pct}%`,M(q.com)],['Propinas (100%)',M(q.props)]],alq=[['Cuota de silla',M(q.base)]];if(q.prod)alq.push(['Productos',M(q.prod)]);if(sd.rec)alq.push([`Recargo ${alqRec()}%`,M(sd.rec)]);
+    caja(46,'A favor de '+nm1,fav,M(q.ganado));caja(W-296,'Alquiler de '+MESES[+mes.slice(5,7)-1].toLowerCase(),alq,M(r2(q.base+q.prod+sd.rec)));
+    y+=30+Math.max(fav.length,alq.length)*17+46;
+    const aPagar=r2(Math.max(0,q.neto)+sd.rec),favor=q.neto<0?r2(-q.neto):0;doc.setFillColor(...G);doc.roundedRect(46,y,W-92,84,12,12,'F');doc.setTextColor(20,16,8);doc.setFont('helvetica','bold');doc.setFontSize(10);
+    doc.text((favor?'SALDO A FAVOR DE ':'TOTAL A PAGAR POR ')+nm1.toUpperCase(),W/2,y+22,{align:'center'});doc.setFontSize(30);doc.text(M(favor||aPagar),W/2,y+54,{align:'center'});doc.setFont('helvetica','normal');doc.setFontSize(9);
+    doc.text(`${M(q.base+q.prod+sd.rec)} alquiler  −  ${M(q.ganado)} comisión y propinas`+(sd.pag?`   ·   pagado ${M(sd.pag)}, pendiente ${M(sd.debe)}`:''),W/2,y+72,{align:'center'});
+    doc.setTextColor(...G);doc.setFontSize(9.5);const d=alqDebe(e,mes);doc.text(`El alquiler se paga ${d.desde?`del ${d.desde} al ${d.dl}`:`los primeros ${d.dl} días`} de cada mes. Después, recargo del ${alqRec()}%.`,W/2,y+108,{align:'center'});
+    doc.setTextColor(150);doc.setFontSize(7.5);doc.text(`Emitido el ${fechaCorta(hoy())} · ${SALON}`,W/2,H-34,{align:'center'});
+    await dl.save({filename:`Alquiler ${nm1} ${Mx(MESES[+mes.slice(5,7)-1])} ${mes.slice(0,4)}.pdf`,data:doc.output('blob')});toast('PDF listo.')}
+  catch(x){toast('No se pudo crear el reporte.')}finally{if(btn){btn.disabled=false;btn.textContent='Reporte de alquiler en PDF'}}}
 async function fichaPdfSimple(n,F){const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'}),W=612,H=792,{p}=F,M=v=>'$'+(+v||0).toFixed(2),G=[212,175,55],NE=[12,12,12];
   doc.setFillColor(...NE);doc.rect(0,0,W,H,'F');doc.setDrawColor(...G);doc.setLineWidth(.8);doc.rect(22,22,W-44,H-44,'S');
   doc.setTextColor(...G);doc.setFont('times','bold');doc.setFontSize(36);doc.text('Nobleza',W/2,80,{align:'center'});
@@ -4227,6 +4263,7 @@ async function fichaPdf(n){
     await cargarJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
     const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter'}),W=612,H=792;
     const F=datosFicha(n),{p}=F,M=v=>'$'+(+v||0).toFixed(2),G=[212,175,55],NE=[12,12,12],CR=[245,238,220];
+    if(esInq(n)){await alqReportePdf(n,mesDe(hoy()),true);return}
     if(soloSalario(n,F)){await fichaPdfSimple(n,F);return}
     doc.setFillColor(...NE);doc.rect(0,0,W,H,'F');
     doc.setTextColor(...G);doc.setFont('times','bold');doc.setFontSize(34);doc.text('Nobleza',W/2,58,{align:'center'});
@@ -4304,7 +4341,7 @@ function fichaHtml(n){
     ${p.alq?`<dt>Cuota de silla descontada</dt><dd class="neg">−${money(p.alq)}</dd>`:''}
    </dl>
    <div class="apagar"><span>Neto a pagar</span><b>${money(p.neto2)}</b></div>
-   <div class="row no-print"><button class="btn primary" id="qPrint">Ficha en PDF</button><a class="btn wa" id="qWa" target="_blank" rel="noopener">Mensaje por WhatsApp</a><button class="btn ghost" id="qVolver">Ver resumen de todos</button></div>
+   ${esInq(n)?`<div class="row no-print" style="align-items:end;margin-bottom:8px"><label class="f" for="qAlqMes" style="max-width:220px">Alquiler del mes<input type="month" id="qAlqMes" value="${mesDe(hoy())}"></label><button class="btn primary" id="qAlqPdf">Reporte de alquiler en PDF</button></div><small class="muted no-print">Muestra los servicios del mes anterior que se descuentan de la cuota de silla de ese mes.</small>`:''}<div class="row no-print"><button class="btn primary" id="qPrint">Ficha en PDF</button><a class="btn wa" id="qWa" target="_blank" rel="noopener">Mensaje por WhatsApp</a><button class="btn ghost" id="qVolver">Ver resumen de todos</button></div>
   </div>`;
 }
 function renderQ(){
@@ -4319,7 +4356,7 @@ function renderQ(){
     if($('#extForm'))$('#extForm').onsubmit=async e=>{e.preventDefault();const m=r2($('#extMonto').value),d=$('#extDet').value.trim();if(!(m>0))return toast('Escribe el monto.');
       const f=hoy()<a?a:hoy()>b?b:hoy();try{await db.collection('extras').add({estilista:sel,fecha:f,monto:m,detalle:d,estado:'aprobado',creado:new Date().toISOString(),por:porGer()});toast('Horas extras agregadas');calcQ()}catch(err){toast('No se pudo guardar ('+(err.code||'error')+').')}};
     $$('[data-fija-no]').forEach(x=>x.onclick=async()=>{if(!duena)return;const [n,fe]=x.dataset.fijaNo.split('|'),M={...(cfg.fijaNo||{})},L=new Set(M[n]||[]);L.has(fe)?L.delete(fe):L.add(fe);M[n]=[...L].sort();x.disabled=true;try{await db.doc('config/main').update({fijaNo:M});cfg.fijaNo=M;toast(L.has(fe)?'Quitadas las horas fijas de ese día':'Horas fijas de ese día de vuelta');calcQ()}catch(err){toast('No se pudo guardar.');x.disabled=false}});
-    $$('[data-ext-del]').forEach(x=>x.onclick=async()=>{if(!armed(x))return;try{await db.doc('extras/'+x.dataset.extDel).delete();calcQ()}catch(err){toast('No se pudo quitar.')}});$('#qPrint').onclick=()=>fichaPdf(sel);{const w=fichaWa(sel);$('#qWa').href=w.link;if(!w.tel)$('#qWa').onclick=()=>toast('Este profesional no tiene WhatsApp en Ajustes; elige el contacto en WhatsApp.')}$('#qVolver').onclick=()=>{$('#qEst').value='';renderQ()};return}
+    $$('[data-ext-del]').forEach(x=>x.onclick=async()=>{if(!armed(x))return;try{await db.doc('extras/'+x.dataset.extDel).delete();calcQ()}catch(err){toast('No se pudo quitar.')}});$('#qPrint').onclick=()=>fichaPdf(sel);if($('#qAlqPdf'))$('#qAlqPdf').onclick=()=>alqReportePdf(sel,$('#qAlqMes').value||mesDe(hoy()));{const w=fichaWa(sel);$('#qWa').href=w.link;if(!w.tel)$('#qWa').onclick=()=>toast('Este profesional no tiene WhatsApp en Ajustes; elige el contacto en WhatsApp.')}$('#qVolver').onclick=()=>{$('#qEst').value='';renderQ()};return}
   $('#qOut').innerHTML=`${pend.length?`<div class="notice warn" style="margin-bottom:12px">${pend.length} servicio(s) de comandas sin cobrar no se cuentan todavía.</div>`:''}
   <small>Toca un nombre para ver su ficha de pago.</small>
   <div class="tw"><table><thead><tr><th>Profesional</th><th class="n">Servicios</th><th class="n">Bruto</th><th class="n">Insumos</th><th class="n">Neto</th><th class="n">Comisión</th><th class="n">Por servicios</th><th class="n">Salario</th><th class="n">Extras</th><th class="n">Propinas</th><th class="n">Ganado</th><th class="n">Adelantos</th><th class="n">Productos</th><th class="n">Cafetería</th><th class="n">Otros desc.</th><th class="n">Neto a pagar</th></tr></thead>
