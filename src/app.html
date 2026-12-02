@@ -1,7 +1,7 @@
 <title>Comanda</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;500;600;700&family=Montserrat:wght@500;600;700;800;900&family=Poppins:wght@400;500&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <style>
 /* Layout: two modes. Estilista = phone app with two bottom tabs (Clientas, Mis ganancias), big tap targets.
@@ -1086,12 +1086,21 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
     <h3>Vender gift card</h3><small id="gcCli" class="muted"></small>
     <div><small>Valor</small><div class="pick" id="gcVal"><button type="button" data-gcv="25" aria-pressed="false">$25</button><button type="button" data-gcv="50" aria-pressed="true">$50</button><button type="button" data-gcv="100" aria-pressed="false">$100</button></div></div>
     <label>Cantidad<input id="gcCant" type="number" min="1" max="100" step="1" value="1" inputmode="numeric"></label>
-    <label>Para (opcional)<input id="gcPara" autocomplete="off" placeholder="Nombre de quien la recibe"></label>
+    <label hidden>Para<input id="gcPara" autocomplete="off"></label>
     <label>Código de la ejecutiva (opcional · comisión)<input id="gcEmb" autocomplete="off" placeholder="Ej.: MAI10" style="text-transform:uppercase"></label>
     <div id="gcRes" class="sumbox"></div>
     <small class="muted">Se cobra completo con ITBMS. Por cada 5 del mismo valor se regala 1 más. Válidas 12 meses desde el pago, solo en servicios.</small>
     <div class="actions"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn primary" id="gcOk">Agregar a la cuenta</button></div>
   </form>
+</div>
+<div class="sheet-bg" id="gcEnvSheet" hidden>
+  <div class="sheet" style="display:grid;gap:12px"><h3 id="gcEnvTit">Gift card lista</h3><small id="gcEnvSub" class="muted"></small>
+    <div id="gcEnvThumbs" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px"></div>
+    <button type="button" class="btn primary" id="gcEnvShare">📲 Enviar tarjeta</button>
+    <a class="btn wa" id="gcEnvWa" target="_blank" rel="noopener">💬 Enviar mensaje por WhatsApp</a>
+    <div class="actions" style="margin:0"><button type="button" class="btn ghost" id="gcEnvSave">⬇️ Guardar</button><button type="button" class="btn ghost" id="gcEnvCopy">Copiar mensaje</button><button type="button" class="btn ghost" data-close>Listo</button></div>
+    <small class="muted">Primero envía la tarjeta y después el mensaje: lleva el enlace para reservar y la postal opcional para regalarla.</small>
+  </div>
 </div>
 <div class="sheet-bg" id="gcMsgSheet" hidden>
   <div class="sheet"><h3>Gift cards creadas</h3><small>Se activan cuando caja cobre la cuenta. Envíale los códigos a la clienta:</small>
@@ -1335,6 +1344,56 @@ async function evUsar(eid,tid,b){const ev=EVS.find(x=>x.id===eid),t=tickets.find
   if(pct)for(const l of lineasDe(tid)){if(l.venta||l.gcVenta||l.evPct!=null||l.convPct!=null)continue;const pn=+l.precio||0;if(!pn)continue;await db.doc('lineas/'+l.id).update({evPct:pct,evPrecioNormal:pn,precio:r2(pn*(1-pct/100)),eventoId:eid});n++}
   await db.doc('tickets/'+tid).update({evento:{id:eid,grupo:ev.grupo,pct,creditoId:ev.creditoId||'',comercial:ev.comercial||'',codigo:ev.codigo||''}});if(ev.estado!=='realizado')await db.doc('eventos/'+eid).update({estado:'realizado',realizado:hoy()}).catch(()=>{});
   $('#evUsoSheet').hidden=true;toast(`Evento ${ev.grupo}: ${pct?`10% aplicado a ${n} servicio${n===1?'':'s'}. `:''}El abono se descuenta al cobrar.`)}catch(x){toast('No se pudo aplicar ('+(x.code||'error')+').')}finally{b.disabled=false}}
+
+/* ---------- gift cards digitales: imagen de la tarjeta (diseño aprobado), mensaje y postal ---------- */
+let gcActivadas=[],gcEnv=null;
+const GC_WA='50763511784',GC_REGALO='https://comanda.noblezabeauty.com/regalo/';
+const GCT={'25':{a:'#1E5A43',b:'#123B2C',l:'rgba(214,236,206,.55)',t:'#E8D9A8',p:'leaf',st:28,am:'#fff',cd:'#123B2C'},'50':{a:'#B42A22',b:'#7E1712',l:'rgba(255,214,196,.55)',t:'#F6D2C4',p:'heart',st:44,am:'#fff',cd:'#7E1712'},'100':{a:'#D9B24C',b:'#A97E1E',l:'rgba(255,247,222,.75)',t:'#FFF6DC',p:'spark',st:64,am:'#2a1f05',cd:'#2a1f05'}};
+const GCP={heart:'M12 21s-7.5-4.6-10-9.2C.3 8.5 2.2 4.5 6 4.5c2.2 0 3.6 1.3 4.5 2.6.9-1.3 2.3-2.6 4.5-2.6 3.8 0 5.7 4 4 7.3C19.5 16.4 12 21 12 21z',leaf:'M2 20C2 9 9 3 21 2c0 11-7 18-19 18z M2 20 L14 9',spark:'M12 1 L13.6 10.4 L23 12 L13.6 13.6 L12 23 L10.4 13.6 L1 12 L10.4 10.4 Z',star:'M12 0 C12.8 8 16 11.2 24 12 C16 12.8 12.8 16 12 24 C11.2 16 8 12.8 0 12 C8 11.2 11.2 8 12 0Z'};
+const GCPOS=[[30,60,1.6,-15],[420,40,2.4,20],[260,180,1.2,10],[80,330,2.8,-30],[450,300,1.5,35],[300,520,2.2,-10],[40,640,1.3,25],[470,620,2.6,-20],[200,780,1.8,15],[430,820,1.2,0],[120,880,2,-25]];
+const MES3=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],fLarga=f=>f?`${+f.slice(8,10)} ${MES3[+f.slice(5,7)-1]} ${f.slice(0,4)}`:'';
+function gcRR(x,a,b,w,h,r){r=Math.min(r,w/2,h/2);x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
+function gcTxt(x,s,cx,y,sp,al,stroke){const ch=[...s],w=ch.map(c=>x.measureText(c).width),tot=w.reduce((a,b)=>a+b,0)+sp*(ch.length-1);let px=al==='l'?cx:cx-tot/2;x.textAlign='left';ch.forEach((c,i)=>{stroke?x.strokeText(c,px,y):x.fillText(c,px,y);px+=w[i]+sp});return tot}
+function gcPat(x,k,col){const p=new Path2D(GCP[k]);x.save();x.globalAlpha=.5;x.strokeStyle=col;GCPOS.forEach(([a,b,sc,r])=>{x.save();x.translate(a,b);x.rotate(r*Math.PI/180);x.scale(sc,sc);x.lineWidth=1;x.stroke(p);x.restore()});x.restore()}
+async function gcFuentes(){try{await Promise.all(['900 140px Montserrat','800 17px Montserrat','700 19px Montserrat','600 15px Montserrat','500 38px Poppins','400 19px Poppins'].map(f=>document.fonts.load(f)))}catch(e){}}
+function gcDibujar(g){const v=String(g.valor),t=GCT[v]||GCT['50'],c=document.createElement('canvas');c.width=1284;c.height=956;const x=c.getContext('2d');x.fillStyle='#ebe7e1';x.fillRect(0,0,1284,956);
+  const lado=(ox,fn)=>{x.save();x.translate(ox,28);x.save();x.shadowColor='rgba(0,0,0,.22)';x.shadowBlur=36;x.shadowOffsetY=16;gcRR(x,0,0,600,900,18);x.fillStyle='#ddd';x.fill();x.restore();gcRR(x,0,0,600,900,18);x.clip();fn();x.restore()};
+  lado(28,()=>{const gr=x.createLinearGradient(0,0,0,900);gr.addColorStop(0,'#efedea');gr.addColorStop(1,'#e2dfdb');x.fillStyle=gr;x.fillRect(0,0,600,900);
+    for(let i=0;i<9;i++){const w=150+i*48;x.strokeStyle=`rgba(0,0,0,${(.10+i*.012).toFixed(3)})`;x.lineWidth=1.4;gcRR(x,300-w/2,120-i*6,w,730+i*40,w/2.4);x.stroke()}
+    x.fillStyle='#1b1b1b';x.font='800 17px Montserrat';x.textBaseline='alphabetic';gcTxt(x,'NOBLEZA  BEAUTY  ROOM',300,70,7.1,'c');
+    x.save();x.shadowColor='rgba(0,0,0,.25)';x.shadowBlur=24;x.shadowOffsetY=10;gcRR(x,225,300,150,200,12);const mg=x.createLinearGradient(250,300,350,500);mg.addColorStop(0,t.a);mg.addColorStop(1,t.b);x.fillStyle=mg;x.fill();x.restore();
+    x.save();gcRR(x,225,300,150,200,12);x.clip();x.translate(225,300);gcPat(x,t.p,t.l);x.restore();
+    x.fillStyle=t.am;x.font='500 38px Poppins';x.textAlign='center';x.fillText('$'+v,300,377);
+    x.save();x.translate(300-t.st/2,429-t.st/2);x.scale(t.st/24,t.st/24);x.fillStyle=v==='100'?'#fff':t.t;x.fill(new Path2D(GCP.star));x.restore();
+    x.fillStyle='#151515';x.font='900 140px Montserrat';gcTxt(x,'GIFT',300,611,-5.6,'c');gcTxt(x,'CARD',300,729,-5.6,'c');
+    x.fillStyle='#333';x.font='400 19px Poppins';x.textAlign='center';x.fillText('Un regalo de belleza',300,822);x.fillStyle='#555';x.font='600 15px Montserrat';gcTxt(x,g.vence?'Válida hasta el '+fLarga(g.vence):'Válida 12 meses',300,853,1.8,'c')});
+  lado(656,()=>{const gr=x.createRadialGradient(180,180,0,180,180,780);gr.addColorStop(0,t.a);gr.addColorStop(1,t.b);x.fillStyle=gr;x.fillRect(0,0,600,900);gcPat(x,t.p,t.l);
+    x.strokeStyle=t.l;x.lineWidth=1.6;x.font='900 250px Montserrat';gcTxt(x,'GIFT',-12,245,-12.5,'l',true);gcTxt(x,'CARD',-12,515,-12.5,'l',true);
+    x.fillStyle=t.t;x.font='700 19px Montserrat';gcTxt(x,'NOBLEZA  BEAUTY  ROOM',300,282,8,'c');x.font='700 15px Montserrat';gcTxt(x,'CÓDIGO',300,628,6.3,'c');
+    x.font='800 54px Montserrat';const cw=[...String(g.codigo)].reduce((a,ch)=>a+x.measureText(ch).width,0)+6.5*(String(g.codigo).length-1)+68;
+    x.save();x.shadowColor='rgba(0,0,0,.28)';x.shadowBlur=26;x.shadowOffsetY=10;gcRR(x,300-cw/2,644,cw,104,16);x.fillStyle='#fffaf0';x.fill();x.restore();
+    x.fillStyle=t.cd;gcTxt(x,String(g.codigo),300,716,6.5,'c');x.fillStyle=t.t;x.font='400 17px Poppins';x.textAlign='center';x.fillText('Muéstralo al pagar · válido solo en servicios',300,818)});
+  return c}
+const gcB64=o=>{const b=new TextEncoder().encode(JSON.stringify(o));let s='';b.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const gcLinkPostal=g=>GC_REGALO+'#p='+gcB64({v:+g.valor,c:g.codigo,e:g.vence||''});
+function gcMsgTxt(L){const one=L.length===1,g=L[0],vs=[...new Set(L.map(x=>+x.valor))],res=`👉 Para reservar: https://wa.me/${GC_WA}`;
+  if(one)return `¡Hola! 🎁 Gracias por tu compra en Nobleza Beauty Room.\n\n💳 Gift card de ${money(g.valor)} en servicios\n🔑 Código: ${g.codigo}\n📅 Válida hasta el ${fLarga(g.vence)}\n\nMuéstrala al pagar. Se puede usar en uno o varios servicios hasta agotar su valor 💛\n\n${res}\n\n✨ ¿Es un regalo? Hazlo aún más especial con una postal:\n${gcLinkPostal(g)}`;
+  return `¡Hola! 🎁 Gracias por tu compra en Nobleza Beauty Room.\n\nTus ${L.length} gift cards${vs.length===1?' de '+money(vs[0]):''}:\n${L.map(x=>`• ${x.codigo}${vs.length>1?' · '+money(x.valor):''}${x.regalo?' (regalo)':''}`).join('\n')}\n\n📅 Válidas hasta el ${fLarga(g.vence)}, en todos nuestros servicios. Cada persona muestra su código al pagar 💛\n\n${res}`+(L.length<=5?`\n\n✨ ¿Las vas a regalar? Cada una puede llevar su postal:\n${L.map(x=>`${x.codigo}: ${gcLinkPostal(x)}`).join('\n')}`:'')}
+async function gcEnvAbrir(L,comprador){if(!L||!L.length)return;await gcFuentes();const C=L.map(g=>({g,c:gcDibujar(g)}));gcEnv={L,C,comprador:comprador||L[0].comprador||''};
+  $('#gcEnvTit').textContent=L.length===1?'✓ Gift card lista para enviar':`✓ ${L.length} gift cards listas para enviar`;$('#gcEnvSub').textContent=(gcEnv.comprador?'Compra de '+gcEnv.comprador+' · ':'')+L.map(g=>g.codigo).join(', ');
+  $('#gcEnvThumbs').innerHTML='';C.forEach(o=>{const im=new Image();im.src=o.c.toDataURL('image/jpeg',.8);im.alt='Gift card '+o.g.codigo;im.style.cssText='height:120px;border-radius:8px;flex:none';$('#gcEnvThumbs').appendChild(im)});
+  const msg=gcMsgTxt(L);$('#gcEnvWa').href='https://wa.me/?text='+encodeURIComponent(msg);$('#gcEnvShare').textContent=L.length>3?'📲 Enviar tarjetas (PDF)':L.length>1?'📲 Enviar tarjetas':'📲 Enviar tarjeta';$('#gcEnvSheet').hidden=false}
+const gcBlob=c=>new Promise(ok=>c.toBlob(ok,'image/png'));
+async function gcPdf(){await cargarJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'letter',orientation:'landscape'});
+  gcEnv.C.forEach((o,i)=>{if(i)doc.addPage();doc.setFillColor(235,231,225);doc.rect(0,0,792,612,'F');const w=740,h=w*956/1284;doc.addImage(o.c.toDataURL('image/jpeg',.92),'JPEG',26,(612-h)/2,w,h)});return doc.output('blob')}
+async function gcArchivos(){if(gcEnv.L.length>3){const b=await gcPdf();return [new File([b],`Gift cards ${gcEnv.comprador||'Nobleza'}.pdf`,{type:'application/pdf'})]}
+  const F=[];for(const o of gcEnv.C){const b=await gcBlob(o.c);F.push(new File([b],`Gift card ${o.g.codigo}.png`,{type:'image/png'}))}return F}
+$('#gcEnvShare').addEventListener('click',async e=>{if(!gcEnv)return;const b=e.currentTarget;b.disabled=true;try{const F=await gcArchivos();
+    if(navigator.canShare&&navigator.canShare({files:F})){try{await navigator.share({files:F,title:'Gift card Nobleza'})}catch(x){}return}
+    if(dl)for(const f of F)await dl.save({filename:f.name,data:f});toast('Tarjeta guardada. Adjúntala en WhatsApp y luego envía el mensaje.')}catch(x){toast('No se pudo preparar la tarjeta.')}finally{b.disabled=false}});
+$('#gcEnvSave').addEventListener('click',async()=>{if(!gcEnv||!dl)return;try{const F=gcEnv.L.length>1?[new File([await gcPdf()],`Gift cards ${gcEnv.comprador||'Nobleza'}.pdf`,{type:'application/pdf'})]:await gcArchivos();for(const f of F)await dl.save({filename:f.name,data:f});toast('Guardado.')}catch(x){toast('No se pudo guardar.')}});
+$('#gcEnvCopy').addEventListener('click',async()=>{if(!gcEnv)return;try{await navigator.clipboard.writeText(gcMsgTxt(gcEnv.L));toast('Mensaje copiado')}catch(x){toast('No se pudo copiar.')}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gc-env]');if(!b)return;const tid=b.dataset.gcEnv,h=hoy(),L=GCS.filter(g=>g.activa&&g.tipo!=='evento'&&(g.vence||'')>=h&&+g.saldo>0.004&&(tid?g.ticketId===tid:g.id===b.dataset.gcId));if(L.length)gcEnvAbrir(L)});
 /* ---------- gift cards ---------- */
 let cobGC=null,gcV=50,GCS=[],unsubGc=null;
 function subGc(){if(unsubGc){unsubGc();unsubGc=null}GCS=[];if(!db||modo!=='caja'||!duena)return;unsubGc=db.collection('giftcards').onSnapshot(s=>{GCS=s.docs.map(d=>({id:d.id,...d.data()}));try{renderSoon()}catch(e){}},()=>{})}
@@ -1342,8 +1401,9 @@ let gcVer=false;
 function renderGcRes(){const box=$('#gcResumen');if(!box)return;if(!duena||!GCS.length){box.innerHTML='';return}const h=hoy(),d30=new Date();d30.setDate(d30.getDate()+30);const l30=d30.toISOString().slice(0,10);
   const act=GCS.filter(g=>g.activa&&(g.vence||'')>=h&&+g.saldo>0.004),pend=r2(act.reduce((a,g)=>a+(+g.saldo||0),0)),pronto=act.filter(g=>g.vence<=l30),L=[...GCS].sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));
   const est=g=>!g.activa?'<span class="chip warn">sin pagar</span>':(g.vence||'')<h?'<span class="chip neg">vencida</span>':+g.saldo<0.005?'<span class="chip">usada</span>':'<span class="chip ok">activa</span>';
-  box.innerHTML=`<div class="adel"><h3>🎁 Gift cards</h3><div class="rent-r"><span>Saldo sin usar (${act.length} tarjeta${act.length===1?'':'s'})</span><b>${money(pend)}</b></div>${pronto.length?`<div class="rent-r"><span class="warn">Vencen en 30 días</span><b>${pronto.length} · ${money(r2(pronto.reduce((a,g)=>a+(+g.saldo||0),0)))}</b></div>`:''}
-   <details ${gcVer?'open':''} id="gcDet" style="margin-top:8px"><summary>Ver todas (${GCS.length})</summary>${L.map(g=>`<div class="adel-row"><div><b>${esc(g.codigo)}</b> ${est(g)}${g.regalo?' <span class="chip">🎁 regalo</span>':''}<br><small>${money(g.valor)} · compró ${esc(g.comprador||'')}${g.para?' · para '+esc(g.para):''}${g.embajadora?' · código '+esc(g.embajadora):''}${g.vence?' · vence '+fechaCorta(g.vence):''}${(g.usos||[]).length?' · '+g.usos.filter(u=>+u.monto>0).length+' uso(s)':''}</small></div><b>${money(g.saldo)}</b></div>`).join('')}</details></div>`;
+  const gN=GCS.filter(g=>g.tipo!=='evento'),cnt={v:gN.filter(g=>g.activa).length,u:gN.filter(g=>g.activa&&+g.saldo<0.005).length,p:gN.filter(g=>g.activa&&(g.vence||'')>=h&&+g.saldo>0.004).length,x:gN.filter(g=>g.activa&&(g.vence||'')<h&&+g.saldo>0.004).length,s:gN.filter(g=>!g.activa).length};
+  box.innerHTML=`<div class="adel"><h3>🎁 Gift cards</h3><div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px"><span class="chip">Vendidas ${cnt.v}</span><span class="chip ok">Pendientes de usar ${cnt.p}</span><span class="chip">Usadas ${cnt.u}</span><span class="chip neg">Vencidas ${cnt.x}</span>${cnt.s?`<span class="chip warn">Sin pagar ${cnt.s}</span>`:''}</div><div class="rent-r"><span>Saldo sin usar (${act.length} tarjeta${act.length===1?'':'s'})</span><b>${money(pend)}</b></div>${pronto.length?`<div class="rent-r"><span class="warn">Vencen en 30 días</span><b>${pronto.length} · ${money(r2(pronto.reduce((a,g)=>a+(+g.saldo||0),0)))}</b></div>`:''}
+   <details ${gcVer?'open':''} id="gcDet" style="margin-top:8px"><summary>Ver todas (${GCS.length})</summary>${L.map(g=>`<div class="adel-row"><div><b>${esc(g.codigo)}</b> ${est(g)}${g.regalo?' <span class="chip">🎁 regalo</span>':''}<br><small>${money(g.valor)} · compró ${esc(g.comprador||'')}${g.para?' · para '+esc(g.para):''}${g.embajadora?' · código '+esc(g.embajadora):''}${g.vence?' · vence '+fechaCorta(g.vence):''}${(g.usos||[]).length?' · '+g.usos.filter(u=>+u.monto>0).length+' uso(s)':''}</small></div><div style="display:grid;justify-items:end;gap:4px"><b>${money(g.saldo)}</b>${g.activa&&g.tipo!=='evento'&&(g.vence||'')>=h&&+g.saldo>0.004?`<button type="button" class="btn small ghost" data-gc-env="${esc(g.ticketId||'')}" data-gc-id="${g.id}">📲 Enviar</button>`:''}</div></div>`).join('')}</details></div>`;
   const dd=$('#gcDet');if(dd)dd.ontoggle=()=>{gcVer=dd.open}}
 function gcInfoRender(){const b=$('#gcInfo');if(!b)return;if(!cobGC){b.innerHTML='';return}b.innerHTML=`<div class="notice ok" style="margin:6px 0 0">🎁 <b>${esc(cobGC.codigo)}</b> · saldo ${money(cobGC.saldo)} · vence ${fechaCorta(cobGC.vence)}${cobGC.para?' · para '+esc(cobGC.para):''} <button type="button" class="btn small ghost" id="gcQuitar">Quitar</button></div>`}
 document.addEventListener('click',async e=>{if(e.target.id==='gcQuitar'){cobGC=null;gcInfoRender();refreshCobro();const tt=cobroTotales();if(tt){METODOS.forEach(m=>$(pId(m)).value='');$('#pTarjeta').value=tt.total.toFixed(2);refreshCuadra()}return}
@@ -1365,7 +1425,7 @@ $('#gcForm').addEventListener('submit',async e=>{e.preventDefault();const t=tick
     const cods=[];for(let i=0;i<c.n+c.reg;i++){const cod=await gcCodigo(),reg=i>=c.n;await db.collection('giftcards').add({codigo:cod,valor:gcV,saldo:r2(gcV*(1+(+cfg.itbms||0)/100)),regalo:reg,comprador:t.cliente,compradorKey:ckey(t.cliente),para:$('#gcPara').value.trim(),embajadora:c.emb||'',ticketId:t.id,lineaId:lref.id,activa:false,fecha:t.fecha||hoy(),vendio:quien,usos:[],creado:new Date().toISOString()});cods.push(cod+(reg?' (regalo)':''))}
     $('#gcSheet').hidden=true;const v=new Date();v.setFullYear(v.getFullYear()+1);
     const msg=`¡Hola! 🎁 Gracias por tu compra en Nobleza Beauty Room.\n\n${c.n+c.reg>1?'Tus gift cards':'Tu gift card'} de ${money(gcV)}:\n${cods.map(x=>'• '+x).join('\n')}\n\nVálida${c.n+c.reg>1?'s':''} en todos nuestros servicios hasta el ${fechaCorta(v.toISOString().slice(0,10))}. Reserva tu cita y presenta el código al pagar. Se puede usar en uno o varios servicios hasta agotar su valor 💛`;
-    $('#gcMsg').value=msg;$('#gcWa').href='https://wa.me/?text='+encodeURIComponent(msg);$('#gcMsgSheet').hidden=false;toast(`${c.n+c.reg} gift card${c.n+c.reg>1?'s':''} agregada${c.n+c.reg>1?'s':''} a la cuenta. Cóbrala para activarla${c.n+c.reg>1?'s':''}.`)}
+    void msg;toast(`${c.n+c.reg} gift card${c.n+c.reg>1?'s':''} agregada${c.n+c.reg>1?'s':''} a la cuenta. Al cobrarla te salen las tarjetas listas para enviar.`)}
   catch(x){toast('No se pudo crear ('+(x.code||x.message||'error')+').')}finally{b.disabled=false}});
 document.addEventListener('click',e=>{if(e.target.id==='gcCopy'){try{navigator.clipboard.writeText($('#gcMsg').value);toast('Copiado')}catch(x){$('#gcMsg').select()}}});
 /* ---------- convenios empresariales (ejecutiva comercial) ---------- */
@@ -4039,7 +4099,7 @@ $('#cobroForm').addEventListener('submit',async e=>{
     if(tot.gcMonto&&cobGC){try{const r=db.doc('giftcards/'+cobGC.id),g=await r.get(),x=g.data();const nv=r2(Math.max(0,(+x.saldo||0)-tot.gcMonto));await r.update({saldo:nv,usos:[...(x.usos||[]),{ticketId:tot.t.id,cliente:tot.t.cliente,monto:tot.gcMonto,fecha:hoy()}]})}catch(err){toast('Ojo: no se pudo descontar el saldo de la gift card.')}cobGC=null}
     try{if(tot.t.evento&&tot.t.evento.comercial){const base=r2(Math.max(0,tot.sub-lineasDe(tot.t.id).filter(l=>l.venta).reduce((a,l)=>a+(+l.precio||0),0)));if(base>0)await db.doc('comisionesCom/ev_'+tot.t.id).set({comercial:tot.t.evento.comercial,codigo:tot.t.evento.codigo||'',tipo:'evento',pct:10,base,monto:r2(base*0.1),detalle:`Evento ${tot.t.evento.grupo} · pago del día`,cliente:tot.t.cliente,ticketId:tot.t.id,fecha:tot.t.fecha||hoy(),creado:new Date().toISOString()})}}catch(err){}
     try{for(const l of lineasDe(tot.t.id).filter(l=>l.gcCom&&l.gcCom.monto>0))await db.doc('comisionesCom/'+l.id).set({comercial:l.gcCom.comercial,codigo:l.gcCom.codigo,tipo:l.evAbono?'evento':'giftcard',pct:l.gcCom.pct,base:l.gcCom.base,monto:l.gcCom.monto,detalle:l.servicio,cliente:tot.t.cliente,ticketId:tot.t.id,fecha:tot.t.fecha||hoy(),creado:new Date().toISOString()})}catch(err){}
-    try{const q=await db.collection('giftcards').where('ticketId','==',tot.t.id).get();const v=new Date();v.setFullYear(v.getFullYear()+1);for(const d of q.docs)if(!d.data().activa){await db.doc('giftcards/'+d.id).update({activa:true,activada:hoy(),vence:v.toISOString().slice(0,10)});if(d.data().eventoId)await db.doc('eventos/'+d.data().eventoId).update({estado:'reservado',abonoPagado:hoy()}).catch(()=>{})}}catch(err){}
+    try{const q=await db.collection('giftcards').where('ticketId','==',tot.t.id).get();const v=new Date();v.setFullYear(v.getFullYear()+1);for(const d of q.docs)if(!d.data().activa){await db.doc('giftcards/'+d.id).update({activa:true,activada:hoy(),vence:v.toISOString().slice(0,10)});if(d.data().tipo!=='evento')gcActivadas.push({...d.data(),id:d.id,activa:true,vence:v.toISOString().slice(0,10)});if(d.data().eventoId)await db.doc('eventos/'+d.data().eventoId).update({estado:'reservado',abonoPagado:hoy()}).catch(()=>{})}}catch(err){}
     try{await ampDescontar(tot.t,lineasDe(tot.t.id))}catch(err){toast('Ojo: no se pudo descontar la ampolla del inventario.')}
     if(tot.carg>0){try{const e=$('#cqEst').value,n=+$('#cqPartes').value||1,P=cqPartes(tot.carg,n),F=cqFechas(n),sv=lineasDe(tot.t.id).filter(l=>+l.precio>0).map(l=>String(l.servicio).split(':')[0]).join(' + ').slice(0,80);
       for(let i=0;i<n;i++)await db.collection('descuentos').add({estilista:e,fecha:F[i],monto:P[i],detalle:`Consumo en el salón · ${sv}${n>1?` (${i+1} de ${n})`:''} · ${fechaCorta(hoy())}`,origen:'cargo',ticketId:tot.t.id,creado:new Date().toISOString(),por:cajero||encargada()});
@@ -4058,6 +4118,7 @@ $('#cobroForm').addEventListener('submit',async e=>{
     try{await guardarMant(tot.t,telP)}catch(err){}
     if(telP&&okP)setTimeout(()=>abrirPostPuntos(tot.t.cliente,telP,ganaP,canjP,antes.saldo-(canjP?+canjP.puntos:0)+ganaP,antes.prox,yaC),50);
     $('#cobroSheet').hidden=true;toast('Cuenta de '+tot.t.cliente+' cerrada: '+money(tot.total)+(c.vuelto>=0.005?' · vuelto '+money(c.vuelto):'')+pm);
+    if(gcActivadas.length){const L0=gcActivadas.splice(0);setTimeout(()=>gcEnvAbrir(L0,tot.t.cliente),400)}
   }catch(err){toast('No se pudo cobrar ('+err.code+').')}finally{$('#cobrarBtn').disabled=false;cobrando=null}
 });
 
