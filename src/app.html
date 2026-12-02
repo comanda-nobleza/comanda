@@ -1253,7 +1253,7 @@ const esCaja=x=>String(x||'').startsWith('Caja');
 var TOUR_AUTO=false; /* recorrido guiado automático apagado (pedido de gerencia); el botón ? sigue funcionando si alguien lo quiere ver */
 function setModo(m,nombre,d){
   if(typeof avReset==='function')avReset();
-  modo=m;soy=nombre||'';duena=m==='caja'&&!!d;store.set('duena',duena||null);document.body.classList.toggle('m-duena',duena);store.set('modo',m||null);store.set('soy',soy||null);
+  modo=m;soy=nombre||'';duena=m==='caja'&&!!d;store.set('duena',duena||null);if(duena)store.set('fueGer',1);document.body.classList.toggle('m-duena',duena);store.set('modo',m||null);store.set('soy',soy||null);
   document.body.classList.toggle('m-est',m==='est');document.body.classList.toggle('m-caja',m==='caja');document.body.classList.toggle('m-com',m==='com');
   $('#top').hidden=!m;
   $('#quienLbl').textContent=m==='com'?soy+' · Comercial':m==='est'?soy:m==='caja'?(duena?'Gerencia · '+(cajero&&cajero!=='Gerencia'?cajero:''):'Caja · '+(cajero||encargada())):'';
@@ -1507,7 +1507,7 @@ document.addEventListener('click',async e=>{if(!duena||!db)return;const gp=e.tar
 function comercialesL(){return (Array.isArray(cfg.comerciales)&&cfg.comerciales.length?cfg.comerciales:[{nombre:'Mailenys Díaz',pin:''}]).map(c=>({...c,codigo:c.codigo||(/^mailenys/i.test(c.nombre)?'MAI10':'')}))}
 const comPorCodigo=k=>{k=String(k||'').trim().toUpperCase();return k?comercialesL().find(c=>String(c.codigo||'').toUpperCase()===k)||null:null};
 function entrarCom(n){const c=comercialesL().find(x=>x.nombre===n),pin=c&&String(c.pin||'').trim();if(PRAC){setModo('com',n);return}if(!pin){toast('Pide a gerencia tu PIN de ejecutiva comercial.');return}
-  const lk=()=>{if(store.get('disp')!=='caja')store.set('dispCom',n)};if(store.get('pin:'+n)===pin){lk();setModo('com',n);return}pinPedir(n,pin,()=>{store.set('pin:'+n,pin);lk();setModo('com',n)})}
+  const lk=()=>{if(store.get('disp')!=='caja'&&!store.get('fueGer'))store.set('dispCom',n)};if(store.get('pin:'+n)===pin){lk();setModo('com',n);return}pinPedir(n,pin,()=>{store.set('pin:'+n,pin);lk();setModo('com',n)})}
 let SOL_MIAS=[],SOL_PEND=[],unsubSol=null,comSub='disp',comArea='',comSlot=null;
 function subSolMias(){if(unsubSol){unsubSol();unsubSol=null}SOL_MIAS=[];if(!db||modo!=='com')return;unsubSol=db.collection('solicitudes').where('comercial','==',soy).onSnapshot(s=>{SOL_MIAS=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.creado||'').localeCompare(a.creado||''));renderCom()},()=>{})}
 function subSolPend(){if(unsubSol){unsubSol();unsubSol=null}SOL_PEND=[];if(!db||modo!=='caja')return;unsubSol=db.collection('solicitudes').where('estado','==','pendiente').onSnapshot(s=>{SOL_PEND=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.fecha+a.inicio).localeCompare(b.fecha+b.inicio));try{renderSoon()}catch(e){}},()=>{})}
@@ -1569,7 +1569,7 @@ document.addEventListener('click',async e=>{if(!e.target.closest('#ajComOk')||!d
 function renderInicio(){
   {const dcn=store.get('dispCom'),cl=$('#comLock'),ok=dcn&&comercialesL().some(c=>c.nombre===dcn&&!c.inactivo);cl.hidden=!ok;cl.style.display=ok?'grid':'none';
    if(ok){$('#yoBox').hidden=true;$('#yoBox').style.display='none';$('#todos').hidden=true;$('#todos').style.display='none';
-     cl.innerHTML=`<small>Ejecutivo comercial</small><h2 style="margin:0">${esc(primerNombre(dcn))}</h2><button class="btn primary" data-com-ent="${esc(dcn)}" style="min-width:200px">Entrar</button><button type="button" class="btn ghost small" data-com-unlock>Este teléfono no es de ${esc(primerNombre(dcn))} (gerencia)</button>`;return}}
+     cl.innerHTML=`<small>Ejecutivo comercial</small><h2 style="margin:0">${esc(primerNombre(dcn))}</h2><button class="btn primary" data-com-ent="${esc(dcn)}" style="min-width:200px">Entrar</button><button type="button" class="btn ghost" data-com-unlock style="margin-top:18px">🔒 Gerencia: liberar este teléfono</button><small class="muted">Este teléfono quedó solo para ${esc(primerNombre(dcn))}. Para usar otros usuarios, gerencia lo libera con su PIN.</small>`;return}}
   const conYo=!!yo&&(!cfgLoaded||todos().some(e=>e.nombre===yo));
   $('#yoBox').hidden=!conYo;$('#todos').hidden=conYo;if(conYo)$('#yoNom').textContent=yo;
   $('#todos').style.display=conYo?'none':'grid';$('#todos').style.gap='22px';
