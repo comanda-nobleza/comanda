@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="6f3018e10367"</script>
-<script src="web.js?v=6f3018e10367"></script>
+<script>window.BUILD="880a7c23ad02"</script>
+<script src="web.js?v=880a7c23ad02"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4839,14 +4839,15 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wamodo]');if(!b)return;try{localStorage.setItem('waModo',waApp()?'web':'app')}catch(err){}toast(waApp()?'WhatsApp se abrirá en la aplicación de la computadora.':'WhatsApp se abrirá en WhatsApp Web.');renderDyn()});
 const primerNombre=n=>String(n||'').trim().split(/\s+/)[0]||'';
 const eqDe=c=>Array.isArray(c.equipo)&&c.equipo.length>1?c.equipo:null;
+const svcEmoji=c=>{const t=svcTodos(c);if(!t)return '🗓️';const E=new Set(t.split(/\s*\+\s*/).map(n=>{const sv=(cfg.servicios||[]).find(x=>x.nombre===String(n).split(':')[0].trim()),a=norm(sv&&sv.area||''),z=a+' '+n;return /manicur|pedicur|uñas|unas|esmalt|acr[ií]lic|poligel|dip powder|rubber/i.test(z)?'💅':/masaj|drenaj|reductor|marcaci[oó]n brasil|post operat/i.test(z)?'💆':/facial/i.test(z)?'🧖':/depila|cera|hilo|axila|bikini|bozo/i.test(z)?'🌸':/ceja|pesta|maquill/i.test(z)?'✨':/barber|barba/i.test(z)?'💈':/peluquer|capilar|corte|cabello|color|tinte|mecha|balayage|alisad|keratin|botox|tratamiento|ampolla|lavad|blower|peinad|ondas|cepillad/i.test(z)?'✂️':''}));E.delete('');return E.size===1?[...E][0]:'✨'};
 const svcTodos=c=>{const q=eqDe(c);return q?q.flatMap(x=>x.servicios||[]).join(' + '):(c.servicio||'')};
 const atiendeTxt=c=>{const q=eqDe(c);if(!q)return c.estilista;const p=q.map(x=>`${x.estilista} (${(x.servicios||[]).join(', ')})`);return p.slice(0,-1).join(', ')+' y '+p[p.length-1]};
 const unaPorGrupo=l=>{const v=new Set();return l.filter(c=>{const k=c.grupo&&eqDe(c)?'g'+c.grupo:c.id;if(v.has(k))return false;v.add(k);return true})};
 function msgReprog(c){return `Hola ${primerNombre(c.cliente)}, te esperamos ${c.fecha===hoy()?'hoy':'el '+diaCita(c.fecha)} a las *${h12(c.inicio)}* y no pudimos verte 🥺 Esperamos que todo esté bien. Cuando quieras reagendar, aquí estamos.\n\nTe recordamos que si surge algún cambio, nos ayuda mucho que nos avises con anticipación para darle el espacio a otra clienta 💛`}
 const CONF_LIM=19*60;
 const cuandoCita=c=>c.fecha===hoy()?'de hoy':c.fecha===manana()?'de mañana':'del '+new Date(c.fecha+'T12:00:00').toLocaleDateString('es-PA',{weekday:'long'});
-function msgConfirmar(c){const d=confDesde(c),h=hoy(),tarde=d<h||(d===h&&aMin(new Date().toTimeString().slice(0,5))>=CONF_LIM);return `¡Hola ${primerNombre(c.cliente)}! 🌿 Te recordamos tu cita ${cuandoCita(c)} en ${SALON}:\n📅 *${new Date(c.fecha+'T12:00:00').toLocaleDateString('es-PA',{weekday:'long',day:'numeric',month:'long'})} a las ${h12(c.inicio)}*\n💅 *${svcTodos(c)||'servicio por definir'}*\n👩 Te atiende${eqDe(c)?'n':''}: ${atiendeTxt(c)}\n\nPor favor responde *SÍ* para confirmar ${tarde?'lo antes posible':'antes de las *7:00 p. m.* de hoy'}. Si no recibimos respuesta, liberaremos el espacio para otra clienta.`}
-function msgAviso(c){const d=confDesde(c),h=hoy(),lun=new Date(c.fecha+'T12:00:00').getDay()===1;const pre=d>h?(lun?'Te escribiremos el sábado para confirmar. ':'Te escribiremos un día antes para confirmar. '):'';return `¡Listo, tu cita quedó agendada! ✨\n📅 *${diaCita(c.fecha)} a las ${h12(c.inicio)}*\n💅 *${svcTodos(c)||'servicio por definir'}*\n👩 Te atiende${eqDe(c)?'n':''}: ${atiendeTxt(c)}\n\n${pre}Si necesitas cambiar o cancelar, avísanos con *al menos 24 horas* de anticipación para poder darle tu espacio a otra clienta 💛`}
+function msgConfirmar(c){const d=confDesde(c),h=hoy(),tarde=d<h||(d===h&&aMin(new Date().toTimeString().slice(0,5))>=CONF_LIM);return `¡Hola ${primerNombre(c.cliente)}! 🌿 Te recordamos tu cita ${cuandoCita(c)} en ${SALON}:\n📅 *${new Date(c.fecha+'T12:00:00').toLocaleDateString('es-PA',{weekday:'long',day:'numeric',month:'long'})} a las ${h12(c.inicio)}*\n${svcEmoji(c)} *${svcTodos(c)||'servicio por definir'}*\n🙋 Te atiende${eqDe(c)?'n':''}: ${atiendeTxt(c)}\n\nPor favor responde *SÍ* para confirmar ${tarde?'lo antes posible':'antes de las *7:00 p. m.* de hoy'}. Si no recibimos respuesta, liberaremos el espacio para otra clienta.`}
+function msgAviso(c){const d=confDesde(c),h=hoy(),lun=new Date(c.fecha+'T12:00:00').getDay()===1;const pre=d>h?(lun?'Te escribiremos el sábado para confirmar. ':'Te escribiremos un día antes para confirmar. '):'';return `¡Listo, tu cita quedó agendada! ✨\n📅 *${diaCita(c.fecha)} a las ${h12(c.inicio)}*\n${svcEmoji(c)} *${svcTodos(c)||'servicio por definir'}*\n🙋 Te atiende${eqDe(c)?'n':''}: ${atiendeTxt(c)}\n\n${pre}Si necesitas cambiar o cancelar, avísanos con *al menos 24 horas* de anticipación para poder darle tu espacio a otra clienta 💛`}
 function msgLiberar(c){return `Hola ${primerNombre(c.cliente)}, como no recibimos tu confirmación, liberamos tu espacio ${cuandoCita(c)}. Si aún deseas venir, escríbenos y con gusto revisamos disponibilidad 🌿`}
 function msgDiaMismo(c){return `¡Hola ${primerNombre(c.cliente)}! Te esperamos hoy a las *${h12(c.inicio)}* en ${SALON} ✨ Si se te presenta algún imprevisto, avísanos lo antes posible 💛`}
 /* se puede liberar: se le pidió confirmar antes del límite y ya pasaron las 7:00 p. m. de ese día */
