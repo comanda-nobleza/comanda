@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="ee76db5f7313"</script>
-<script src="web.js?v=ee76db5f7313"></script>
+<script>window.BUILD="d90fae3a2a42"</script>
+<script src="web.js?v=d90fae3a2a42"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2226,7 +2226,7 @@ function concilia(c,fz){
   const debL=c.cob.filter(t=>t.abono&&+t.abono.debe>0),deb=r2(debL.reduce((s,t)=>s+(+t.abono.debe||0),0));
   const cqL=c.cob.filter(t=>t.cargoQ&&+t.cargoQ.monto>0),cq=r2(cqL.reduce((s,t)=>s+(+t.cargoQ.monto||0),0));
   const esperado=r2(c.totalComandas-c.cort-canje-ab-deb-cq),sinExpC=r2(esperado-c.sub);
-  const psc=lineas.filter(l=>l.sinCom),pscT=r2(psc.reduce((s,l)=>s+(+l.precio||0),0));
+  const psc=lineas.filter(l=>l.sinCom&&l.producto&&l.comLis==null&&!l.saldoId&&!l.paqueteSes),pscT=r2(psc.reduce((s,l)=>s+(+l.precio||0),0));
   const pend=met.some(x=>Math.abs(x.sinExp)>=0.005)||Math.abs(sinExpC)>=0.005,faltaZ=met.filter(x=>x.z==null).map(x=>MET_LBL[x.m]);
   return {faltaZ,met,canjeL,canje,abL,ab,debL,deb,cqL,cq,esperado,sinExpC,psc,pscT,pend}}
 /* Fiscal Z contra total real: el real se lleva a lo que debería decir Swift (sin propinas; en efectivo, sumando lo que se pagó de caja) */
