@@ -3593,9 +3593,10 @@ function atOpts(sel,yo){return `<option value="">¿Quién la atiende? (opcional)
 function atFill(){const a=$('#nuevaAtiende'),b=$('#nuevaAtiendeCaja');if(a)a.innerHTML=atOpts('',modo==='est'?soy:'');if(b)b.innerHTML=atOpts('','')}
 async function crearClienta(nombre,form,tel,atiende){
   if(!needDb())return;nombre=nombre.trim();if(!nombre)return;
-  if(dia!==hoy())setDia(hoy());
-  {const ya=tickets.find(t=>t.estado==='abierta'&&t.fecha===hoy()&&t.clienteKey===ckey(nombre));if(ya){if(atiende&&!ya.atiende)db.doc('tickets/'+ya.id).update({atiende}).catch(()=>{});form.reset();form.hidden=true;toast(`${ya.cliente} ya tiene la cuenta abierta. Agrega aquí el servicio.`);openSvc(ya);return}}
-  try{const k=modo==='caja'?telKey(tel||''):'';const ref=await db.collection('tickets').add({fecha:hoy(),cliente:nombre,clienteKey:ckey(nombre),estado:'abierta',creado:new Date().toISOString(),creadoPor:soy||enCaja(),...(atiende?{atiende}:{})});
+  const fd=(duena&&modo==='caja'&&dia<hoy()&&cierre&&!cierre.cerrado)?dia:hoy();
+  if(dia!==fd)setDia(fd);
+  {const ya=tickets.find(t=>t.estado==='abierta'&&t.fecha===fd&&t.clienteKey===ckey(nombre));if(ya){if(atiende&&!ya.atiende)db.doc('tickets/'+ya.id).update({atiende}).catch(()=>{});form.reset();form.hidden=true;toast(`${ya.cliente} ya tiene la cuenta abierta. Agrega aquí el servicio.`);openSvc(ya);return}}
+  try{const k=modo==='caja'?telKey(tel||''):'';const ref=await db.collection('tickets').add({fecha:fd,cliente:nombre,clienteKey:ckey(nombre),estado:'abierta',creado:new Date().toISOString(),creadoPor:soy||enCaja(),...(atiende?{atiende}:{}),...(fd!==hoy()?{atrasada:true,porGer:porGer()}:{})});if(fd!==hoy())toast('Cuenta creada con fecha del '+fechaCorta(fd)+'.');
     form.reset();form.hidden=true;if(k)await db.doc('ticketsTel/'+ref.id).set({tel:k,fecha:hoy()}).catch(()=>{});
     openSvc({id:ref.id,cliente:nombre,fecha:hoy()});
   }catch(err){toast('No se pudo abrir la comanda ('+err.code+').')}
