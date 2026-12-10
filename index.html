@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script>window.BUILD="6c5ed2ca46a5"</script>
-<script src="web.js?v=6c5ed2ca46a5"></script>
+<script>window.BUILD="c080ccb0fd5d"</script>
+<script src="web.js?v=c080ccb0fd5d"></script>
 </head>
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -671,6 +671,7 @@ body.tel #v-resumen:not(.solo-pend) > h2:first-of-type{display:none}
           <thead><tr><th></th><th class="n">Fiscal Z (Swift)</th><th class="n">Total real</th><th class="n">Registrado en Comanda</th><th>Z contra real</th><th>Real contra Comanda</th></tr></thead>
           <tbody></tbody>
         </table></div>
+        <label class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><b>ITBMS del Fiscal Z</b><input id="fzItbms" type="number" step="0.01" min="0" inputmode="decimal" placeholder="$" style="width:110px;text-align:right" aria-label="ITBMS del Fiscal Z"><small class="muted">el ITBMS que imprime el Z de Swift</small></label>
         <div id="cierreConc" style="display:grid;gap:10px"></div>
         <small><b>Fiscal Z:</b> lo que imprime el cierre de Swift. Se compara con el total real (la app ya resta las propinas y, en efectivo, suma lo que se pagó de la caja). <b>Total real:</b> tarjeta = lo que imprime el cierre de los puntos de venta; efectivo = lo que cuentas, <b>sin el fondo</b> (se compara con las ventas en efectivo menos los gastos y adelantos pagados en efectivo); Yappy = lo que entró en la cuenta.</small>
         <h3 style="margin-top:8px">Puntos de tarjeta · cierre de lote</h3>
@@ -2227,9 +2228,11 @@ function concilia(c,fz){
   const cqL=c.cob.filter(t=>t.cargoQ&&+t.cargoQ.monto>0),cq=r2(cqL.reduce((s,t)=>s+(+t.cargoQ.monto||0),0));
   const esperado=r2(c.totalComandas-c.cort-canje-ab-deb-cq),sinExpC=r2(esperado-c.sub);
   const psc=lineas.filter(l=>l.sinCom&&l.producto&&l.comLis==null&&!l.saldoId&&!l.paqueteSes),pscT=r2(psc.reduce((s,l)=>s+(+l.precio||0),0));
-  const pend=met.some(x=>Math.abs(x.sinExp)>=0.005)||Math.abs(sinExpC)>=0.005,faltaZ=met.filter(x=>x.z==null).map(x=>MET_LBL[x.m]);
+  const pend=met.some(x=>Math.abs(x.sinExp)>=0.005)||Math.abs(sinExpC)>=0.005,faltaZ=[...met.filter(x=>x.z==null).map(x=>MET_LBL[x.m]),...(!cierre.cerrado&&(cierre.fzItbms==null||cierre.fzItbms==='')?['ITBMS']:[])];
   return {faltaZ,met,canjeL,canje,abL,ab,debL,deb,cqL,cq,esperado,sinExpC,psc,pscT,pend}}
 /* Fiscal Z contra total real: el real se lleva a lo que debería decir Swift (sin propinas; en efectivo, sumando lo que se pagó de caja) */
+/* ventas según el Fiscal Z: total = suma de los Z; ITBMS = el que se escribe del Z */
+function zVentas(){const fz=cierre.fz||{},tot=METODOS.some(m=>fz[m]==null)?null:r2(METODOS.reduce((a,m)=>a+(+fz[m]||0),0)),imp=cierre.fzItbms==null||cierre.fzItbms===''?null:r2(cierre.fzItbms);return {tot,imp,sub:tot!=null&&imp!=null?r2(tot-imp):null}}
 function zrMet(c,K){let RD={esp:{}};try{RD=realDe(c)}catch(e){}K.met.forEach(x=>{const R=RD[x.m];x.zr=(R==null||x.z==null)?null:r2(R-RD.esp[x.m]+x.sinExp);x.zrExp=x.zr!=null&&Math.abs(x.zr)>=0.005&&Math.abs(x.sinExp)>=0.005});return K}
 /* zrExp: solo se pide explicar «Z contra real» si Swift no coincide con Comanda; si el Z coincide con Comanda, la diferencia es del dinero y ya sale en «real contra Comanda» (una sola vez) */
 const zrTxt=d=>d>0?`Hay ${money(d)} más en lo real que en el Z`:`Hay ${money(-d)} menos en lo real que en el Z`;
@@ -4178,6 +4181,7 @@ function renderCierreInputs(){
   const fz=cierre.fz||{};
   METODOS.forEach(m=>{const i=$('#fz-'+m);if(i&&document.activeElement!==i)i.value=fz[m]??''});METODOS.forEach(m=>{const i=$('#real-'+m);if(i&&document.activeElement!==i)i.value=(cierre.real||{})[m]??''});
   if(document.activeElement!==$('#cierreNotas'))$('#cierreNotas').value=cierre.notas||'';
+  {const i=$('#fzItbms');if(i&&document.activeElement!==i)i.value=cierre.fzItbms??''}
   {const lo=cierre.lote||{};TERM_K.forEach(k=>{const i=$('#lote-'+k);if(i&&document.activeElement!==i)i.value=lo[k]??''})}
 }
 async function saveCierre(patch){if(!needDb())return;if(cierre.cerrado&&!('cerrado' in patch)&&!('reabrirSol' in patch)){toast('El cierre de este día ya se guardó y no se puede modificar. Pide a gerencia que lo abra.');renderCierreInputs();renderDyn();return}try{await db.doc('cierres/'+dia).set({...cierre,...patch,fecha:dia,actualizado:new Date().toISOString(),actualizadoPor:cajero||encargada()})}catch(e){toast('No se pudo guardar el cierre.')}}
@@ -4185,8 +4189,9 @@ function renderCierre(){
   $('#cierreFecha').value=dia;
   const c=calcCierre(tickets,lineas,gastos), fz=cierre.fz||{};
   $('#cierreAviso').innerHTML=c.abiertas.length?`<div class="notice warn"><span>${c.abiertas.length} clienta(s) con servicios todavía sin cobrar: ${c.abiertas.map(t=>esc(t.cliente)).join(', ')}.</span></div>`:''
-  $('#cierreEq').innerHTML=`<div class="eq"><div><span>Subtotal ventas</span><b>${money(c.sub)}</b></div><i>+</i><div><span>ITBMS</span><b>${money(c.imp)}</b></div><i>=</i><div><span>Total</span><b>${money(c.tot)}</b></div></div>
-  <div class="row" style="margin-top:8px;gap:16px"></div>`;
+  {const Z=zVentas(),v=(x,t)=>x==null?`<b class="muted" style="font-size:14px">${t}</b>`:`<b>${money(x)}</b>`;
+  $('#cierreEq').innerHTML=`<small class="muted" style="font-weight:600;letter-spacing:.08em">VENTAS DEL DÍA · FISCAL Z</small><div class="eq"><div><span>Subtotal ventas</span>${v(Z.sub,'—')}</div><i>+</i><div><span>ITBMS</span>${v(Z.imp,'Escribe el ITBMS del Z')}</div><i>=</i><div><span>Total</span>${v(Z.tot,'Escribe los Z')}</div></div>
+  <small class="muted" style="display:block;margin-top:6px">Registrado en Comanda (control interno): subtotal ${money(c.sub)} · ITBMS ${money(c.imp)} · total ${money(c.tot)}</small>`}
   $('#cierreConc').innerHTML=conciliaHtml(c,concilia(c,cierre.fz||{}));
   {const bx=$('#difBox'),a=document.activeElement;if(bx){const h=difHtml(difLista(c,concilia(c,cierre.fz||{})));if(bx.innerHTML!==h){const fk=a&&bx.contains(a)&&a.tagName==='INPUT'?a.closest('[data-dk]').dataset.dk:null,fv=fk&&a.value,fp=fk&&a.selectionStart;bx.innerHTML=h;if(fk){const r=[...bx.querySelectorAll('[data-dk]')].find(x=>x.dataset.dk===fk),i=r&&r.querySelector('[data-ddet]');if(i){i.value=fv;i.focus();try{i.setSelectionRange(fp,fp)}catch(e){}}}}}}
   try{renderCierreLock()}catch(e){}setTimeout(()=>{try{renderCierreLock()}catch(e){}},0);
@@ -4195,6 +4200,7 @@ function renderCierre(){
     tb.innerHTML=METODOS.map(m=>`<tr data-m="${m}"><td><b>${MET_LBL[m]}</b></td><td class="n"><input id="fz-${m}" type="number" step="0.01" inputmode="decimal" style="width:100px;text-align:right" aria-label="Fiscal Z ${MET_LBL[m]}"></td><td class="n"><input id="real-${m}" type="number" step="0.01" inputmode="decimal" style="width:100px;text-align:right" aria-label="Total real ${MET_LBL[m]}"></td><td class="n tr"></td><td class="ex" style="white-space:normal"></td><td class="rx" style="white-space:normal"></td></tr>`).join('');
     METODOS.forEach(m=>$('#real-'+m).addEventListener('change',e=>{const r={...(cierre.real||{})};r[m]=e.target.value===''?null:r2(e.target.value);saveCierre({real:r})}));
     METODOS.forEach(m=>$('#fz-'+m).addEventListener('change',e=>{const f={...(cierre.fz||{})};f[m]=e.target.value===''?null:r2(e.target.value);saveCierre({fz:f})}));
+    if(!$('#fzItbms').dataset.on){$('#fzItbms').dataset.on=1;$('#fzItbms').addEventListener('change',e=>saveCierre({fzItbms:e.target.value===''?null:r2(e.target.value)}))}
     cierreRendered=dia;renderCierreInputs();
   }
   const K=concilia(c,fz);
@@ -4524,8 +4530,8 @@ function hojaCierre(c,fz){
   r=Math.max(r+4+nG,pRow+2)+1;
   // 3 · Subtotal + ITBMS = Total
   const BIG={...C,font:F(0,12)};
-  put(r,0,'SUBTOTAL DE VENTAS',H);put(r,2,'ITBMS',H);box(r,4,5,'TOTAL',H);put(r+1,1,'+',{font:F(1,16,'2F5D7C'),alignment:{horizontal:'center',vertical:'center'}});put(r+1,3,'=',{font:F(1,16,'2F5D7C'),alignment:{horizontal:'center',vertical:'center'}});
-  put(r+1,0,c.sub,BIG);put(r+1,2,c.imp,BIG);box(r+1,4,5,c.tot,BIG);r+=3;
+  put(r,0,'SUBTOTAL (FISCAL Z)',H);put(r,2,'ITBMS (FISCAL Z)',H);box(r,4,5,'TOTAL (FISCAL Z)',H);put(r+1,1,'+',{font:F(1,16,'2F5D7C'),alignment:{horizontal:'center',vertical:'center'}});put(r+1,3,'=',{font:F(1,16,'2F5D7C'),alignment:{horizontal:'center',vertical:'center'}});
+  {const Z=zVentas();put(r+1,0,Z.sub??'',BIG);put(r+1,2,Z.imp??'',BIG);box(r+1,4,5,Z.tot??'',BIG);put(r+2,0,`Según Fiscal Z. Registrado en Comanda (control interno): subtotal ${c.sub.toFixed(2)} · ITBMS ${c.imp.toFixed(2)} · total ${c.tot.toFixed(2)}`,{font:F(0,9,'666666')})}r+=4;
   // 4 · Fondo y efectivo a depositar
   const adEf=r2(adelDia.filter(x=>x.metodo==='efectivo').reduce((s,x)=>s+(+x.monto||0),0)),dep=r2(c.ventas.efectivo-c.gasto.efectivo-adEf);
   box(r,0,2,`FONDO DE CAJA EN EFECTIVO $${(+cfg.fondo||0).toFixed(2)}`,{...H,font:F(0,11)});box(r,3,5,'EFECTIVO A DEPOSITAR:',{...H,alignment:{horizontal:'right',vertical:'center'}});put(r,6,dep,{...C,font:F(1,12),fill:{patternType:'solid',fgColor:{rgb:'D9D9D9'}}});r+=2;
@@ -4630,9 +4636,11 @@ function dibujarCierre(doc){
   cell(M,y,gw[0],RH,'TOTAL',{bold:1,fill:BLUE});cell(M+gw[0],y,gw[1]+gw[2],RH,M$(gEf+gYa),{bold:1,fill:BLUE});
   cell(RX,y,pw[0],RH,'TOTAL',{bold:1,fill:BLUE});cell(RX+pw[0],y,BW-pw[0],RH,M$(keys.reduce((s,k)=>s+(c.prop[k]||0),0)),{bold:1,fill:BLUE});y+=RH+14;
   // subtotal + itbms = total
-  cell(M,y,150,RH,'SUBTOTAL DE VENTAS',{bold:1});cell(M,y+RH,150,RH,M$(c.sub),{fs:10});cell(M+150,y+RH,40,RH,'+',{border:false,bold:1,fs:16,color:[47,93,124]});
-  cell(M+190,y,110,RH,'ITBMS',{bold:1});cell(M+190,y+RH,110,RH,M$(c.imp),{fs:10});cell(M+300,y+RH,40,RH,'=',{border:false,bold:1,fs:16,color:[47,93,124]});
-  cell(M+340,y,150,RH,'TOTAL',{bold:1});cell(M+340,y+RH,150,RH,M$(c.tot),{fs:10,bold:1});y+=2*RH+12;
+  const ZV=zVentas(),Z$=x=>x==null?'—':M$(x);
+  cell(M,y,150,RH,'SUBTOTAL (FISCAL Z)',{bold:1});cell(M,y+RH,150,RH,Z$(ZV.sub),{fs:10});cell(M+150,y+RH,40,RH,'+',{border:false,bold:1,fs:16,color:[47,93,124]});
+  cell(M+190,y,110,RH,'ITBMS (FISCAL Z)',{bold:1});cell(M+190,y+RH,110,RH,Z$(ZV.imp),{fs:10});cell(M+300,y+RH,40,RH,'=',{border:false,bold:1,fs:16,color:[47,93,124]});
+  cell(M+340,y,150,RH,'TOTAL (FISCAL Z)',{bold:1});cell(M+340,y+RH,150,RH,Z$(ZV.tot),{fs:10,bold:1});y+=2*RH+2;
+  cell(M,y,490,12,`Registrado en Comanda (control interno): subtotal ${M$(c.sub)} · ITBMS ${M$(c.imp)} · total ${M$(c.tot)}`,{border:false,fs:7,align:"left",color:[110,110,110]});y+=12+10;
   const EC=efectivoCaja(c,[]);
   cell(M,y,182,RH,`FONDO DE CAJA $${M$(EC.fondo)}`);cell(M+182,y,110,RH,EC.contado!=null?'EN CAJA (CONTADO):':'EFECTIVO EN CAJA:',{bold:1,align:'right',fs:8});cell(M+292,y,60,RH,M$(EC.enCaja),{bold:1});cell(M+352,y,116,RH,'EFECTIVO A DEPOSITAR:',{bold:1,align:'right',fs:8});cell(M+468,y,80,RH,M$(EC.depositar),{bold:1,fs:10,fill:[217,217,217]});y+=RH;
   if(EC.contado!=null&&Math.abs(EC.dif)>=0.005){cell(M,y,468,RH,`${EC.dif<0?'FALTANTE':'SOBRANTE'} DE EFECTIVO: según el sistema debía haber ${M$(EC.sistema)} (ver turnos de caja)`,{align:'left',bold:1,color:RED});cell(M+468,y,80,RH,M$(EC.dif),{bold:1,color:RED});y+=RH}
