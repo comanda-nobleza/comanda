@@ -4170,7 +4170,7 @@ function renderCierre(){
   $('#cierreAviso').innerHTML=c.abiertas.length?`<div class="notice warn"><span>${c.abiertas.length} clienta(s) con servicios todavía sin cobrar: ${c.abiertas.map(t=>esc(t.cliente)).join(', ')}.</span></div>`:''
   {const Z=zVentas(),v=(x,t)=>x==null?`<b class="muted" style="font-size:14px">${t}</b>`:`<b>${money(x)}</b>`;
   $('#cierreEq').innerHTML=`<small class="muted" style="font-weight:600;letter-spacing:.08em">VENTAS DEL DÍA · FISCAL Z</small><div class="eq"><div><span>Subtotal ventas</span>${v(Z.sub,'—')}</div><i>+</i><div><span>ITBMS</span>${v(Z.imp,'Escribe el ITBMS del Z')}</div><i>=</i><div><span>Total</span>${v(Z.tot,'Escribe los Z')}</div></div>
-  <small class="muted" style="display:block;margin-top:6px">Registrado en Comanda (control interno): subtotal ${money(c.sub)} · ITBMS ${money(c.imp)} · total ${money(c.tot)}</small>`}
+  <small class="muted" style="display:block;margin-top:6px">Comanda (control interno): total cobrado ${money(c.tot)}</small>`}
   $('#cierreConc').innerHTML=conciliaHtml(c,concilia(c,cierre.fz||{}));
   {const bx=$('#difBox'),a=document.activeElement;if(bx){const h=difHtml(difLista(c,concilia(c,cierre.fz||{})));if(bx.innerHTML!==h){const fk=a&&bx.contains(a)&&a.tagName==='INPUT'?a.closest('[data-dk]').dataset.dk:null,fv=fk&&a.value,fp=fk&&a.selectionStart;bx.innerHTML=h;if(fk){const r=[...bx.querySelectorAll('[data-dk]')].find(x=>x.dataset.dk===fk),i=r&&r.querySelector('[data-ddet]');if(i){i.value=fv;i.focus();try{i.setSelectionRange(fp,fp)}catch(e){}}}}}}
   try{renderCierreLock()}catch(e){}setTimeout(()=>{try{renderCierreLock()}catch(e){}},0);
@@ -4510,7 +4510,7 @@ function hojaCierre(c,fz){
   // 3 · Subtotal + ITBMS = Total
   const BIG={...C,font:F(0,12)};
   put(r,0,'SUBTOTAL (FISCAL Z)',H);put(r,2,'ITBMS (FISCAL Z)',H);box(r,4,5,'TOTAL (FISCAL Z)',H);put(r+1,1,'+',{font:F(1,16,'2F5D7C'),alignment:{horizontal:'center',vertical:'center'}});put(r+1,3,'=',{font:F(1,16,'2F5D7C'),alignment:{horizontal:'center',vertical:'center'}});
-  {const Z=zVentas();put(r+1,0,Z.sub??'',BIG);put(r+1,2,Z.imp??'',BIG);box(r+1,4,5,Z.tot??'',BIG);put(r+2,0,`Según Fiscal Z. Registrado en Comanda (control interno): subtotal ${c.sub.toFixed(2)} · ITBMS ${c.imp.toFixed(2)} · total ${c.tot.toFixed(2)}`,{font:F(0,9,'666666')})}r+=4;
+  {const Z=zVentas();put(r+1,0,Z.sub??'',BIG);put(r+1,2,Z.imp??'',BIG);box(r+1,4,5,Z.tot??'',BIG);put(r+2,0,`Según Fiscal Z. Comanda (control interno): total cobrado ${c.tot.toFixed(2)}`,{font:F(0,9,'666666')})}r+=4;
   // 4 · Fondo y efectivo a depositar
   const adEf=r2(adelDia.filter(x=>x.metodo==='efectivo').reduce((s,x)=>s+(+x.monto||0),0)),dep=r2(c.ventas.efectivo-c.gasto.efectivo-adEf);
   box(r,0,2,`FONDO DE CAJA EN EFECTIVO $${(+cfg.fondo||0).toFixed(2)}`,{...H,font:F(0,11)});box(r,3,5,'EFECTIVO A DEPOSITAR:',{...H,alignment:{horizontal:'right',vertical:'center'}});put(r,6,dep,{...C,font:F(1,12),fill:{patternType:'solid',fgColor:{rgb:'D9D9D9'}}});r+=2;
@@ -4619,7 +4619,7 @@ function dibujarCierre(doc){
   cell(M,y,150,RH,'SUBTOTAL (FISCAL Z)',{bold:1});cell(M,y+RH,150,RH,Z$(ZV.sub),{fs:10});cell(M+150,y+RH,40,RH,'+',{border:false,bold:1,fs:16,color:[47,93,124]});
   cell(M+190,y,110,RH,'ITBMS (FISCAL Z)',{bold:1});cell(M+190,y+RH,110,RH,Z$(ZV.imp),{fs:10});cell(M+300,y+RH,40,RH,'=',{border:false,bold:1,fs:16,color:[47,93,124]});
   cell(M+340,y,150,RH,'TOTAL (FISCAL Z)',{bold:1});cell(M+340,y+RH,150,RH,Z$(ZV.tot),{fs:10,bold:1});y+=2*RH+2;
-  cell(M,y,490,12,`Registrado en Comanda (control interno): subtotal ${M$(c.sub)} · ITBMS ${M$(c.imp)} · total ${M$(c.tot)}`,{border:false,fs:7,align:"left",color:[110,110,110]});y+=12+10;
+  cell(M,y,490,12,`Comanda (control interno): total cobrado ${M$(c.tot)}`,{border:false,fs:7,align:"left",color:[110,110,110]});y+=12+10;
   const EC=efectivoCaja(c,[]);
   cell(M,y,182,RH,`FONDO DE CAJA $${M$(EC.fondo)}`);cell(M+182,y,110,RH,EC.contado!=null?'EN CAJA (CONTADO):':'EFECTIVO EN CAJA:',{bold:1,align:'right',fs:8});cell(M+292,y,60,RH,M$(EC.enCaja),{bold:1});cell(M+352,y,116,RH,'EFECTIVO A DEPOSITAR:',{bold:1,align:'right',fs:8});cell(M+468,y,80,RH,M$(EC.depositar),{bold:1,fs:10,fill:[217,217,217]});y+=RH;
   if(EC.contado!=null&&Math.abs(EC.dif)>=0.005){cell(M,y,468,RH,`${EC.dif<0?'FALTANTE':'SOBRANTE'} DE EFECTIVO: según el sistema debía haber ${M$(EC.sistema)} (ver turnos de caja)`,{align:'left',bold:1,color:RED});cell(M+468,y,80,RH,M$(EC.dif),{bold:1,color:RED});y+=RH}
